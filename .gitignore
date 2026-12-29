@@ -1,0 +1,14 @@
+# Installierte Pakete
+node_modules/
+
+# Build-Ausgabe (npm run build); Stichwerk.html ist eine Kopie von dist/index.html
+dist/
+Stichwerk.html
+
+# Geheimes und Lokales
+.env
+.env.*
+*.pem
+*.key
+*.log
+.DS_Store
