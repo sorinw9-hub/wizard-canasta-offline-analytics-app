@@ -1,0 +1,1 @@
+# wizard-canasta-offline-analytics-app
