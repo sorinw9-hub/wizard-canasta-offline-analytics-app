@@ -238,7 +238,7 @@ export function generateDemo(seed = 20261206, now = Date.now()): DemoData {
       const config = {
         rounds: R,
         noEvenBids: r() < 0.55,
-        blindFirstRound: r() < 0.3,
+        blindFirstRound: r() < 0.9,
         trackTrump: r() < 0.65,
         firstDealer: Math.floor(r() * n),
       };

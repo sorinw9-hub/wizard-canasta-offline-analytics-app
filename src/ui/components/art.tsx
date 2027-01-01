@@ -1,9 +1,9 @@
 /** Zeichnungen der App: Logo, Titelbilder der Spiele, Kartenfarben, Liga-Wappen, Kartenrücken. Alles gezeichnet, nichts geladen. */
-import { useId, useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { League } from '../../analytics/league';
 import { useParallax } from '../motion';
 import type { Metal } from '../solid';
-import { CREST_PIC, CROWN_PIC, MEDAL_PIC } from './sprites';
+import { CREST_PIC, CROWN_PIC, MEDAL_PIC, WIZ_PIC, type WizPic } from './sprites';
 import { cx } from './ui';
 
 /* ------------------------------------------------------ Kartenfarben */
@@ -17,6 +17,10 @@ export const SUIT = {
 export type Suit = keyof typeof SUIT;
 /** vierzackiger Stern im 24er-Raster */
 export const STAR = 'M12 1.5c1.1 6 3.4 8.6 10.5 10.5C15.4 13.9 13.1 16.5 12 22.5 10.9 16.5 8.6 13.9 1.5 12 8.6 10.1 10.9 7.5 12 1.5Z';
+/** Zeichen für Wizard, das keine Herzen und Piks kennt: Zauberhut, Narrenkappe, Mond */
+const HAT = 'M13.6 2.2c.7-.4 1.600.2 1.400 1.100L14.300 6.700 19 16.800H5.800ZM2.800 19c2.100-1.300 5.400-2 9.200-2s7.100.7 9.200 2c.9.600.500 1.900-.600 2-5.700.6-11.500.6-17.200 0-1.100-.100-1.500-1.400-.600-2Z';
+const CAP = 'M12 3.200c2.600 1.900 4.200 4.700 4.700 8.100 1-1.300 2.200-1.900 3.400-1.500 1.600.500 2 2.900 1.200 6a1.700 1.700 0 1 1-1.700-.500c.300-1.600 0-2.500-.600-2.500-.900 0-1.800 1.800-2.300 4.600H7.300C6.800 14.600 5.900 12.800 5 12.800c-.600 0-.900.900-.600 2.500a1.700 1.700 0 1 1-1.700.5c-.8-3.100-.400-5.500 1.200-6 1.200-.400 2.400.200 3.400 1.500.500-3.400 2.100-6.200 4.700-8.100ZM7.200 18.700h9.600v2.300H7.200Z';
+const MOON = 'M15.800 2.300A10 10 0 1 0 21.700 15.600 8.200 8.200 0 1 1 15.800 2.300Z';
 
 /* --------------------------------------------------------------- Logo */
 
@@ -57,19 +61,14 @@ const at420 = (x: number, y: number) => ({ left: `calc(${x} * var(--s))`, top: `
 
 const Pip = ({ d, x, y, s, fill, opacity }: { d: string; x: number; y: number; s: number; fill: string; opacity?: number }) => <path d={d} fill={fill} opacity={opacity} transform={`translate(${x - 12 * s} ${y - 12 * s}) scale(${s})`} />;
 
-function FanCard({ i, n, dark, holo, children }: { i: number; n: number; dark?: boolean; holo?: boolean; children: React.ReactNode }) {
+function FanCard({ i, n, className, children }: { i: number; n: number; className?: string; children: React.ReactNode }) {
   return (
     <span className="fan" style={{ '--i': i - (n - 1) / 2, '--k': i } as React.CSSProperties}>
-      <span className="fan-card" data-dark={dark || undefined}>
+      <span className={cx('fan-card', className)}>
         <svg viewBox="0 0 86 160" className="absolute inset-0 h-full w-full">
           {children}
         </svg>
-        {holo && (
-          <span className="holo foil-live" style={{ '--holo': 0.5 } as React.CSSProperties}>
-            <i style={{ backgroundImage: foilImage('legende') }} />
-          </span>
-        )}
-        <span className="face-gloss" style={{ opacity: dark ? 0.8 : 0.5 }} />
+        <span className="face-gloss" style={{ opacity: 0.5 }} />
       </span>
     </span>
   );
@@ -94,29 +93,33 @@ function Face({ rank, d, fill }: { rank: string; d: string; fill: string }) {
   );
 }
 
-/** Zauberkarte: Hut, Sterne, goldener Rahmen */
-function WizardFace() {
-  return (
-    <>
-      <rect x={5} y={5} width={76} height={150} rx={7} fill="none" stroke="#f7cf62" strokeOpacity={0.9} strokeWidth={1.4} />
-      <rect x={8.500} y={8.500} width={69} height={143} rx={5} fill="none" stroke="#f7cf62" strokeOpacity={0.35} strokeWidth={0.7} />
-      <g fill="none" stroke="#b79cff" strokeOpacity={0.45} strokeWidth={0.7}>
-        <circle cx={43} cy={66} r={29} />
-        <circle cx={43} cy={66} r={33.500} strokeDasharray="1.4 3" />
-      </g>
-      <path d="M46 24C50 34 56 58 60 76H26C30 60 36 40 41 30c1-2.400 3-4.500 5-6Z" fill="#7a5cff" />
-      <path d="M46 24C50 34 56 58 60 76H47C49 58 48 40 46 24Z" fill="#a98fff" />
-      <path d="M28.500 67h29.300l1.700 7.500H26.700Z" fill="#f7cf62" />
-      <ellipse cx={43} cy={77} rx={28} ry={5.800} fill="#5b3fd6" />
-      <ellipse cx={43} cy={75.800} rx={24} ry={3.600} fill="#7a5cff" opacity={0.6} />
-      <Pip d={STAR} x={43} y={54} s={0.5} fill="#ffe9a8" />
-      <Pip d={STAR} x={43} y={112} s={1.25} fill="#f7cf62" />
-      <Pip d={STAR} x={22} y={30} s={0.36} fill="#fff" />
-      <Pip d={STAR} x={68} y={40} s={0.46} fill="#fff" />
-      <Pip d={STAR} x={24} y={128} s={0.34} fill="#fff" opacity={0.8} />
-      <Pip d={STAR} x={64} y={134} s={0.4} fill="#fff" opacity={0.8} />
-    </>
-  );
+const WIZ_COLORS = ['blue', 'red', 'yellow', 'green'] as const;
+/** Umriss der Werte je Karte */
+const WIZ_INK: Record<WizPic, string> = { Z: '#4a2cb8', N: '#a3195b', blue: '#0a2560', red: '#4a0612', yellow: '#5a3302', green: '#04301a' };
+
+/** Eine Hand Wizard: Narr, aus jeder Farbe eine Zahl von 1 bis 13, obenauf der Zauberer */
+function dealHand(): [WizPic, string][] {
+  const colors: WizPic[] = [...WIZ_COLORS];
+  for (let i = colors.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [colors[i], colors[j]] = [colors[j]!, colors[i]!];
+  }
+  const ranks = Array.from({ length: 13 }, (_, i) => i + 1);
+  return [['N', 'N'], ...colors.map<[WizPic, string]>((c) => [c, String(ranks.splice(Math.floor(Math.random() * ranks.length), 1)[0])]), ['Z', 'Z']];
+}
+
+/** Fächer aus Wizard-Karten; jedes Mal wird neu ausgeteilt */
+function WizardFan() {
+  const [hand] = useState(dealHand);
+  return hand.map(([pic, rank], i) => (
+    <FanCard key={pic} i={i} n={hand.length} className={printClass(`wiz-${pic}`, WIZ_PIC[pic], 'background')}>
+      {[15.5, 70.5].map((x) => (
+        <text key={x} x={x} y={rank.length > 1 ? 25 : 26.5} fontSize={rank.length > 1 ? 21.5 : 25.5} textAnchor="middle" fill="#fff" stroke={WIZ_INK[pic]} strokeWidth={4.2} strokeLinejoin="round" paintOrder="stroke" style={{ fontWeight: 850, fontStretch: rank.length > 1 ? '78%' : '92%' }}>
+          {rank}
+        </text>
+      ))}
+    </FanCard>
+  ));
 }
 
 /** Joker: Narrenkappe mit Schellen */
@@ -152,12 +155,6 @@ function JokerFace() {
   );
 }
 
-const WIZ_FAN = [
-  ['7', SUIT.diamond, '#1f6fe0'],
-  ['13', SUIT.club, '#12944f'],
-  ['4', SUIT.heart, '#e0353f'],
-  ['11', SUIT.spade, '#c98a00'],
-] as const;
 const CAN_FAN = ['spade', 'heart', 'club', 'diamond', 'spade', 'heart'] as const;
 export type CoverType = 'wizard' | 'canasta' | 'cross';
 /** Funkelnde Zeichen am Himmel: Form, Lage im 420 × 240 Raster, Größe */
@@ -197,7 +194,7 @@ export function Cover({ type, className, cards = true, bare = false, style }: { 
     <span ref={ref} aria-hidden="true" className={cx('cover', `cover-${type}`, bare && 'cover-bare', className)} data-cards={cards || bare ? undefined : 'off'} style={style}>
       <span className="cover-stage">
         <span className="cover-par" style={{ '--par': 30 } as React.CSSProperties}>
-          {wiz ? <Astrolabe /> : <Rays />}
+          {wiz ? <Astrolabe signs={type === 'wizard' ? [HAT, MOON, CAP, HAT, MOON, CAP, HAT, CAP] : SUITS} /> : <Rays />}
         </span>
         <span className="cover-par" style={{ '--par': 16 } as React.CSSProperties}>
           <span className="cover-glow" style={at420(306, 116)} />
@@ -215,20 +212,20 @@ export function Cover({ type, className, cards = true, bare = false, style }: { 
         {!bare && (
           <span className="cover-par" style={{ '--par': -9 } as React.CSSProperties}>
             <span className="cover-fan">
-              {wiz
-                ? WIZ_FAN.map(([rank, d, c], i) => (
-                    <FanCard key={i} i={i} n={5}>
-                      <Face rank={rank} d={d} fill={c} />
-                    </FanCard>
-                  ))
-                : CAN_FAN.map((su, i) => (
+              {wiz ? (
+                <WizardFan />
+              ) : (
+                <>
+                  {CAN_FAN.map((su, i) => (
                     <FanCard key={i} i={i} n={7}>
                       <Face rank="K" d={SUIT[su]} fill={su === 'heart' || su === 'diamond' ? '#d93544' : '#1b2430'} />
                     </FanCard>
                   ))}
-              <FanCard i={wiz ? 4 : 6} n={wiz ? 5 : 7} dark={wiz} holo={wiz}>
-                {wiz ? <WizardFace /> : <JokerFace />}
-              </FanCard>
+                  <FanCard i={6} n={7}>
+                    <JokerFace />
+                  </FanCard>
+                </>
+              )}
             </span>
           </span>
         )}
@@ -238,8 +235,9 @@ export function Cover({ type, className, cards = true, bare = false, style }: { 
   );
 }
 
-/** Zwei Ringe mit Gradstrichen und Sternzeichen, die sich gegeneinander drehen */
-function Astrolabe() {
+const SUITS = [SUIT.spade, SUIT.club, SUIT.heart, SUIT.club, SUIT.diamond, SUIT.spade, SUIT.diamond, SUIT.heart];
+/** Zwei Ringe mit Gradstrichen und Sternzeichen, die sich gegeneinander drehen. `signs`: die acht Zeichen zwischen den vier Sternen */
+function Astrolabe({ signs }: { signs: readonly string[] }) {
   const ring = (n: number, r0: number, r1: number, major: number, len: number) =>
     Array.from({ length: n }, (_, i) => {
       const a = (i / n) * Math.PI * 2;
@@ -256,7 +254,7 @@ function Astrolabe() {
         </g>
         {Array.from({ length: 12 }, (_, i) => {
           const a = ((i + 0.5) / 12) * Math.PI * 2;
-          const d = i % 3 === 0 ? STAR : [SUIT.heart, SUIT.spade, SUIT.club, SUIT.diamond][i % 4]!;
+          const d = i % 3 === 0 ? STAR : signs[i - Math.floor(i / 3) - 1]!;
           return <Pip key={i} d={d} x={306 + Math.cos(a) * 136} y={116 + Math.sin(a) * 136} s={i % 3 === 0 ? 0.42 : 0.34} fill="#fff" opacity={0.5} />;
         })}
       </svg>

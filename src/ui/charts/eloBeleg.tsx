@@ -1,5 +1,5 @@
 /**
- * Elo 3.1 sichtbar: Elo-Beleg je Partie, Hochrechnung während der Partie, Elo-Quellen im Profil,
+ * Elo sichtbar: Elo-Beleg je Partie, Hochrechnung während der Partie, Elo-Quellen im Profil,
  * Elo-Einsatz vor der Partie (inkl. Elo-Kurve).
  */
 import { useMemo, useState } from 'react';
@@ -15,7 +15,7 @@ import {
   liveElo,
   marginClass,
   fmtLambda,
-  STAKE_S,
+  stakeValue,
   type BelegLine,
   type StakeSetup,
 } from '../../analytics/eloBeleg';
@@ -177,7 +177,7 @@ export function EloBelegCard({ game, className, order, initialPlayer }: { game: 
                 <tr className="text-2xs font-medium text-dim">
                   <th className="h-8 pr-1 pl-3 text-left font-semibold">Gegner</th>
                   <th className="px-1 text-right font-semibold">Abstand</th>
-                  <th className="px-1 text-right font-semibold" title="Ergebnis-Wert S = Φ(Abstand / Glücks-Streuung)">
+                  <th className="px-1 text-right font-semibold" title="Ergebnis-Wert: 70 % Platz, 30 % Abstand">
                     Ist
                   </th>
                   <th className="px-1 text-right font-semibold" title="Erwartung E aus den Ratings vor der Partie">
@@ -215,7 +215,7 @@ export function EloBelegCard({ game, className, order, initialPlayer }: { game: 
             </table>
           </div>
           <p className="border-t border-white/[0.06] px-3 py-2 text-2xs leading-relaxed text-dim">
-            Ist = Ergebnis-Wert aus dem Abstand, Soll = Erwartung aus den Ratings. Elo je Gegner = Gewicht {fmtNum(v.K * v.w, 1)} × (Ist − Soll)
+            Ist = Ergebnis-Wert: 70 % Platz (vor oder hinter ihm) und 30 % Abstand. Soll = Erwartung aus den Ratings. Elo je Gegner = Gewicht {fmtNum(v.K * v.w, 1)} × (Ist − Soll)
             {v.partners.length ? ` × Anteil-Faktor ${fmtNum(v.m, 2)}` : ''}
             {v.lambda > 1 + 1e-9 ? ` × Lernfaktor ${fmtNum(v.lambda, 2)}` : ''}.{' '}
             {v.luck ? `Glücks-Streuung des Abstands in dieser Partie: ±\u00A0${fmtInt(v.luck)} Punkte – so viel Vorsprung entsteht etwa allein durch die Karten.` : ''}
@@ -236,10 +236,10 @@ export function EloLiveCard({ game, totals, played, className }: { game: Game; t
   const list = useFlip<HTMLDivElement>(items.map((x) => x.id).join());
   if (!rows) return null;
   const anyNew = items.some((x) => x.lam >= EINSPIEL_SHOW);
-  const max = Math.max(4, ...items.map((x) => Math.abs(x.d)));
+  const max = Math.max(10, ...items.map((x) => Math.abs(x.d)));
   const unit = game.type === 'wizard' ? (played === 1 ? 'Runde' : 'Runden') : played === 1 ? 'Hand' : 'Händen';
   return (
-    <Card className={className} title="Elo, wenn jetzt Schluss wäre" info="eloLive" n={played} subtitle={`nach ${played} ${unit} · Abstand, Gegner und Partner eingerechnet`} bodyClass="p-3">
+    <Card className={className} title="Elo, wenn jetzt Schluss wäre" info="eloLive" n={played} subtitle={`nach ${played} ${unit} · Platz zählt 70 %, Abstand 30 %`} bodyClass="p-3">
       <div ref={list} role="list" className="relative flex flex-col gap-1">
         {items.map((x) => {
           const p = players.get(x.id);
@@ -284,14 +284,19 @@ export function EloSourcesCard({ playerId, className }: { playerId: string; clas
   const keys = BELEG_KEYS.filter((k) => (s.teamGames > 0 || (k !== 'partner' && k !== 'shareAdj')) && (k !== 'boost' || Math.abs(s.sums.boost) >= 0.05));
   const insights: string[] = [];
   const pg = s.perGame;
-  if (pg.margin <= -0.4) insights.push(`Deine Siege sind oft knapp oder die Niederlagen deutlich: Der Abstand kostet dich im Schnitt ${fmtNum(Math.abs(pg.margin), 1)} je Partie.`);
-  else if (pg.margin >= 0.4) insights.push(`Du gewinnst eher klar und verlierst eher knapp: Der Abstand bringt dir im Schnitt +${fmtNum(pg.margin, 1)} je Partie.`);
-  if (pg.opp >= 0.3) insights.push(`Du spielst oft gegen Stärkere – das bringt dir Ø +${fmtNum(pg.opp, 1)} je Partie.`);
-  else if (pg.opp <= -0.3) insights.push(`Du bist meist Favorit – Siege zählen deshalb weniger (Ø ${fmtNum(pg.opp, 1)} je Partie).`);
-  if (s.teamGames > 0 && pg.partner >= 0.2) insights.push('Deine Canasta-Partner sind im Schnitt schwächer als du – eure Siege zählen dadurch mehr.');
-  else if (s.teamGames > 0 && pg.partner <= -0.2) insights.push('Deine Canasta-Partner sind im Schnitt stärker als du – Siege mit ihnen zählen etwas weniger.');
-  if (s.sums.boost >= 2) insights.push(`In der Einspielphase hast du dich schneller hochgearbeitet: +${fmtNum(s.sums.boost, 1)} zusätzlich.`);
-  else if (s.sums.boost <= -2) insights.push(`In der Einspielphase ging es schneller nach unten: ${fmtNum(s.sums.boost, 1)} zusätzlich – so landet die Elo rasch dort, wo du gerade stehst.`);
+  const clearer = s.ahead.clear - s.behind.clear;
+  if (s.ahead.n >= 5 && s.behind.n >= 5 && Math.abs(clearer) >= 0.1)
+    insights.push(
+      clearer > 0
+        ? 'Liegst du vorn, dann eher klar; deine Niederlagen sind eher knapp. Beides hilft dir beim Abstand.'
+        : 'Liegst du hinten, dann eher klar; deine Siege sind eher knapp. Beides kostet dich beim Abstand.',
+    );
+  if (pg.opp >= 1) insights.push(`Du spielst oft gegen Stärkere – das bringt dir Ø +${fmtNum(pg.opp, 1)} je Partie.`);
+  else if (pg.opp <= -1) insights.push(`Du bist meist Favorit – deshalb zählen Siege etwas weniger (Ø ${fmtNum(pg.opp, 1)} je Partie).`);
+  if (s.teamGames > 0 && pg.partner >= 0.6) insights.push('Deine Canasta-Partner sind im Schnitt schwächer als du – eure Siege zählen dadurch etwas mehr.');
+  else if (s.teamGames > 0 && pg.partner <= -0.6) insights.push('Deine Canasta-Partner sind im Schnitt stärker als du – Siege mit ihnen zählen etwas weniger.');
+  if (s.sums.boost >= 8) insights.push(`In der Einspielphase hast du dich schneller hochgearbeitet: +${fmtNum(s.sums.boost, 0)} zusätzlich.`);
+  else if (s.sums.boost <= -8) insights.push(`In der Einspielphase ging es schneller nach unten: ${fmtNum(s.sums.boost, 0)} zusätzlich – so landet die Elo rasch dort, wo du gerade stehst.`);
   return (
     <Card
       className={className}
@@ -340,9 +345,8 @@ export function EloStakesPanel({ game, sides, setup, labels }: { game: 'wizard' 
   }, [prep, track, sides, st, showCurve, now]);
   if (!st) return null;
   const two = sides.length === 2;
-  // „Favorit“ erst ab ≈ 52 % Erwartung (Break-even ≥ 5 % der Glücks-Streuung), sonst „etwa gleich stark“
-  const fav = two ? st.rows.find((r) => (r.breakEven ?? 0) >= Math.max(10, 0.05 * st.luck)) : undefined;
-  const dog = two && fav ? st.rows.find((r) => r !== fav) : undefined;
+  // „Favorit“ erst ab 53 % Chance laut Elo, sonst „etwa gleich stark“
+  const fav = two ? st.rows.find((r) => (r.chance ?? 0) >= 0.53) : undefined;
   const many = (r: { playerIds: readonly string[] }) => r.playerIds.length > 1;
   const pts = (x: number) => fmtInt(Math.round(x / 10) * 10);
   const einspiel = st.rows.filter((r) => r.lambda >= EINSPIEL_SHOW).map((r) => `${labels[r.sideIdx] ?? ''} ${fmtLambda(r.lambda)}`);
@@ -402,12 +406,13 @@ export function EloStakesPanel({ game, sides, setup, labels }: { game: 'wizard' 
         </table>
       </div>
       <p className="mt-2 text-2xs leading-relaxed text-dim">
-        {two && fav && dog
-          ? `${labels[fav.sideIdx] ?? ''} ${many(fav) ? 'sind' : 'ist'} Favorit: Elo gibt es erst ab etwa ${pts(fav.breakEven!)} Punkten Vorsprung. ${labels[dog.sideIdx] ?? ''} ${many(dog) ? 'gewinnen' : 'gewinnt'} schon Elo bei einer Niederlage mit weniger als ${pts(fav.breakEven!)} Punkten Rückstand.`
-          : two
-            ? 'Beide Seiten etwa gleich stark: Jeder Sieg bringt Elo, jede Niederlage kostet – je klarer, desto mehr.'
-            : `Spalten: Diese Person liegt am Ende knapp/klar vor (bzw. hinter) allen anderen. „Knapp“ = Ergebnis-Wert ${fmtPct(STAKE_S.close * 100, 0)}, „klar“ = ${fmtPct(STAKE_S.clear * 100, 0)}.`}{' '}
-        Mit stärkeren Gegnern steigt der Gewinn, mit einem stärkeren Partner sinkt er.
+        {two ? '' : 'Spalten: Diese Person liegt am Ende knapp/klar vor (bzw. hinter) allen anderen. '}
+        Jeder Sieg bringt Elo, jede Niederlage kostet. Der Platz zählt 70 %, der Abstand 30 %: „knapp“ ist {fmtPct(stakeValue('close') * 100, 0)} wert, „klar“ {fmtPct(stakeValue('clear') * 100, 0)}.{' '}
+        {two
+          ? fav
+            ? `${labels[fav.sideIdx] ?? ''} ${many(fav) ? 'sind' : 'ist'} Favorit (Chance ${fmtPct(fav.chance! * 100, 0)}): Ein Sieg bringt deshalb etwas weniger, eine Niederlage kostet etwas mehr.`
+            : 'Beide Seiten sind etwa gleich stark.'
+          : 'Gegen Stärkere gibt es etwas mehr, gegen Schwächere etwas weniger.'}
         {einspiel.length > 0 && ` Einspielphase: ${einspiel.join(', ')} – neu oder lange nicht gespielt, deshalb zählt die Partie mehr.`}
       </p>
       <button
@@ -438,7 +443,7 @@ export function EloStakesPanel({ game, sides, setup, labels }: { game: 'wizard' 
             xAnchor={12}
           />
           <p className="mt-1 text-2xs text-dim">
-            {two ? `x-Achse: Endstand-Abstand von ${labels[0] ?? ''} (negativ = Rückstand).` : 'x-Achse: eigener Abstand zu allen anderen (negativ = Rückstand).'} Wo eine Linie die Null kreuzt, beginnt für diese Person der Elo-Gewinn.
+            {two ? `x-Achse: Endstand-Abstand von ${labels[0] ?? ''} (negativ = Rückstand).` : 'x-Achse: eigener Abstand zu allen anderen (negativ = Rückstand).'} Der Sprung in der Mitte ist der Platz: vorn oder hinten. Nach außen kommt nur noch der Abstand dazu.
           </p>
         </div>
       )}

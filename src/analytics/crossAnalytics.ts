@@ -145,8 +145,8 @@ export interface FormRow {
 }
 
 /**
- * Leistung in einer Partie, 0–100: 50 = genau wie von der Combo-Elo erwartet. Zählt wie die Elo den Abstand (knapp verloren ≈ 45)
- * und die Stärke der Gegner. Ohne Elo-Eintrag gibt es nichts zu vergleichen, dann bleibt es bei 50.
+ * Leistung in einer Partie, 0–100: 50 = genau wie von der Combo-Elo erwartet. Anders als in der Elo zählt hier nur der Abstand
+ * (knapp verloren ≈ 45) und die Stärke der Gegner, nicht der Platz. Ohne Elo-Eintrag bleibt es bei 50.
  */
 export function performanceOf(prep: Pick<Prepared, 'eloCombo'>, p: Pick<Participation, 'gameId' | 'playerId'>): number {
   const e = prep.eloCombo.perGame.get(p.gameId)?.get(p.playerId);

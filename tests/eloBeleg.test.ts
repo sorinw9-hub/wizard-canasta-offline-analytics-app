@@ -1,13 +1,13 @@
 /**
- * Elo 3.0 sichtbar: Elo-Beleg (Posten summieren exakt zur Änderung), Elo-Quellen (Summe = Rating − Start),
- * Elo-Einsatz (Reihenfolge, Break-even, Nullsumme), Elo-Kurven (monoton) und Live-Hochrechnung.
+ * Elo sichtbar: Elo-Beleg (Posten summieren exakt zur Änderung), Elo-Quellen (Summe = Rating − Start),
+ * Elo-Einsatz (Reihenfolge, Vorzeichen, Nullsumme), Elo-Kurven (monoton) und Live-Hochrechnung.
  * Invarianten auf Demo- und Fuzz-Daten.
  */
-import { BELEG_KEYS, eloBeleg, eloCurves, eloSources, eloStakes, liveElo, marginClass, typicalPairLuck } from '../src/analytics/eloBeleg';
+import { BELEG_KEYS, eloBeleg, eloCurves, eloSources, eloStakes, liveElo, marginClass, stakeValue, typicalPairLuck } from '../src/analytics/eloBeleg';
 import { trackResult, type EloTrack } from '../src/analytics/eloViews';
 import { prepare } from '../src/analytics/prepare';
 import { DEFAULT_SETTINGS, type CanastaGame, type DataSnapshot, type Game } from '../src/domain/types';
-import { eloGame, eloParams, expectedSoft, learnFactor, RD0 } from '../src/engine/elo';
+import { eloGame, eloParams, learnFactor, RD0 } from '../src/engine/elo';
 import { generateDemo } from '../src/engine/demo';
 import { generateFuzzData } from '../src/selftest/fuzz';
 
@@ -31,7 +31,7 @@ describe.each([
   ['demo', { ...generateDemo(20261206, NOW), settings: { ...DEFAULT_SETTINGS, demoActive: true } }],
   ['fuzz-7', generateFuzzData(7, 60, 40)],
   ['fuzz-99', generateFuzzData(99, 40, 60)],
-] as [string, DataSnapshot][])('Elo 3.0 sichtbar: %s', (_label, snap) => {
+] as [string, DataSnapshot][])('Elo sichtbar: %s', (_label, snap) => {
   const prep = prepare(snap);
   const finished = snap.games.filter((g) => g.status === 'finished');
 
@@ -77,6 +77,12 @@ describe.each([
         expect(Math.abs(parts - s.total)).toBeLessThan(1e-6);
         expect(Math.abs(s.total - ((res.ratings.get(pid) ?? prep.eloStart) - prep.eloStart))).toBeLessThan(1e-6);
         expect(s.games).toBe(res.history.get(pid)!.length);
+        // Wie klar lag die Person vorn bzw. hinten: Anteil 0…1, Duelle = alle Vergleiche ohne Gleichstand
+        for (const side of [s.ahead, s.behind]) {
+          expect(side.clear).toBeGreaterThanOrEqual(0);
+          expect(side.clear).toBeLessThanOrEqual(1);
+        }
+        expect(s.ahead.n + s.behind.n).toBe(res.history.get(pid)!.flatMap((e) => e.parts.pairs).filter((x) => x.H !== 0.5).length);
         if (!s.teamGames) {
           expect(Math.abs(s.sums.partner)).toBeLessThan(1e-12);
           expect(Math.abs(s.sums.shareAdj)).toBeLessThan(1e-12);
@@ -85,7 +91,7 @@ describe.each([
     }
   });
 
-  it('Elo-Einsatz: klar > knapp > knapp verloren > klar verloren, Break-even ergibt ±0, Nullsumme', () => {
+  it('Elo-Einsatz: klar > knapp > 0 > knapp verloren > klar verloren, Chancen Σ = 1, Nullsumme', () => {
     const ids = [...prep.eloCombo.history.keys()];
     if (ids.length < 4) return;
     const setups = [
@@ -102,26 +108,21 @@ describe.each([
       for (const r of st.rows)
         for (const m of r.members) {
           expect(m.winClear).toBeGreaterThan(m.winClose);
-          expect(m.winClose).toBeGreaterThan(m.lossClose);
+          expect(m.winClose).toBeGreaterThan(0);
+          expect(m.lossClose).toBeLessThan(0);
           expect(m.lossClose).toBeGreaterThan(m.lossClear);
         }
       if (sides.length === 2) {
-        const res = trackResult(prep, track);
         const R = st.rows.map((r) => r.members.reduce((a, m) => a + m.r, 0) / r.members.length);
-        const E0 = expectedSoft(R[0]!, R[1]!);
-        // Favorit (E > ½) braucht Vorsprung, Außenseiter gewinnt schon bei knapper Niederlage
-        if (E0 > 0.5 + 1e-9) expect(st.rows[0]!.breakEven!).toBeGreaterThan(0);
-        if (E0 < 0.5 - 1e-9) expect(st.rows[0]!.breakEven!).toBeLessThan(0);
-        expect(Math.abs(st.rows[0]!.breakEven! + st.rows[1]!.breakEven!)).toBeLessThan(1e-6);
-        const states = st.rows.map((r) => r.members.map((m) => ({ r: m.r, rd: m.rd })));
-        const at = eloGame(states, [st.rows[0]!.breakEven!, 0], res.params, st.luck);
-        // (Φ⁻¹ ist auf ~1e-9 genau; der Lernfaktor λ ≤ 3 vergrößert den Rest höchstens dreifach)
-        for (const side of at) for (const x of side) expect(Math.abs(x.delta)).toBeLessThan(5e-6);
+        expect(st.rows[0]!.chance! + st.rows[1]!.chance!).toBeCloseTo(1, 12);
+        expect(Math.sign(st.rows[0]!.chance! - 0.5)).toBe(Math.sign(R[0]! - R[1]!));
         // Grundänderung (ohne Einspielphase) ist im knappen Sieg-Szenario eine Nullsumme
         const sumWin = st.rows[0]!.members.reduce((a, m) => a + m.winClose, 0) / st.rows[0]!.lambda + st.rows[1]!.members.reduce((a, m) => a + m.lossClose, 0) / st.rows[1]!.lambda;
         expect(Math.abs(sumWin)).toBeLessThan(1e-6);
-      }
+      } else for (const r of st.rows) expect(r.chance).toBeNull();
     }
+    expect(stakeValue('close')).toBeCloseTo(0.88, 12);
+    expect(stakeValue('clear')).toBeCloseTo(0.97, 12);
   });
 
   it('Elo-Kurve: steigt mit dem eigenen Vorsprung (Gegenseite fällt)', () => {
@@ -162,7 +163,7 @@ describe.each([
 });
 
 describe('Elo-Einspielphase', () => {
-  const p = eloParams(32, 1500);
+  const p = eloParams(64, 1500);
   it('Lernfaktor: neu ×3, eingespielt ×1, monoton, begrenzt, abschaltbar', () => {
     expect(learnFactor(RD0, p)).toBeCloseTo(3, 12);
     expect(learnFactor(p.rdMin, p)).toBe(1);
@@ -174,10 +175,10 @@ describe('Elo-Einspielphase', () => {
       expect(l).toBeGreaterThanOrEqual(last);
       last = l;
     }
-    expect(learnFactor(RD0, eloParams(32, 1500, false))).toBe(1);
+    expect(learnFactor(RD0, eloParams(64, 1500, false))).toBe(1);
   });
   it('Neuling bewegt sich stärker, Eingespielte nicht stärker als sonst', () => {
-    const off = eloParams(32, 1500, false);
+    const off = eloParams(64, 1500, false);
     const st = [[{ r: 1500, rd: RD0 }], [{ r: 1500, rd: p.rdMin }], [{ r: 1500, rd: p.rdMin }]];
     const on3 = eloGame(st, [300, 200, 100], p, 200);
     const off3 = eloGame(st, [300, 200, 100], off, 200);

@@ -391,13 +391,13 @@ function CareerCard({ p, start, rd0 }: { p: Profile; start: number; rd0: number 
   );
 }
 
-/** Elo 3.1 je Wertung: Rating ± σ, Rang, Peak und Position in der Gruppe (Strip-Plot). */
+/** Elo 4.0 je Wertung: Rating ± σ, Rang, Peak und Position in der Gruppe (Strip-Plot). */
 function EloProfileCard({ p, prep, now, players }: { p: Profile; prep: Prepared; now: number; players: Map<string, Player> }) {
   const active = (pid: string) => pid === p.playerId || (!!players.get(pid) && !players.get(pid)!.archived);
   const tracks = ELO_TRACKS.map((t) => ({ ...t, s: t.key === 'combo' ? p.elo.combo : t.key === 'wizard' ? p.elo.wizard : p.elo.canasta })).filter((t) => t.s);
   const color = players.get(p.playerId)?.color ?? CH.ink;
   return (
-    <Card className="md:col-span-2 xl:col-span-1" title="Elo 3.1" info="eloSigma" n={p.elo.combo?.games} subtitle="Rating ± σ · Strich = andere Spieler · Balken = deine 68 % / 95 %">
+    <Card className="md:col-span-2 xl:col-span-1" title="Elo 4.0" info="eloSigma" n={p.elo.combo?.games} subtitle="Rating ± σ · Strich = andere Spieler · Balken = deine 68 % / 95 %">
       {tracks.length ? (
         <div className="flex flex-col gap-4">
           {tracks.map((t) => {

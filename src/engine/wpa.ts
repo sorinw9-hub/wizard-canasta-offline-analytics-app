@@ -1,83 +1,69 @@
-import { mean, safeDiv, sum, variance } from './stats';
+import { safeDiv, sum } from './stats';
+import { CAN_PRIOR } from './wpCanasta';
 
 /**
- * Streuungsmodelle für die Glücks-Streuung im Elo (σ_Spiel, Elo 3.0: σ_Paar) und WPA-Hilfen.
+ * Streuungsmodelle für die Glücks-Streuung im Elo (σ_Paar) und WPA-Hilfen.
  * Die Siegwahrscheinlichkeit selbst rechnen wpWizard.ts (exakte Rundenverteilung) und
- * wpCanasta.ts (nachgespieltes Spielende).
+ * wpCanasta.ts (nachgespieltes Spielende). Die Startwerte hier passen zu deren Startmodellen:
+ * Elo und Siegchance gehen ohne eigene Daten vom selben Kartenglück aus.
  */
-
-/* ------------------------------------------------------------- Wizard */
-
-/** Prior-Standardabweichung der Rundenpunkte bei k Karten. */
-export const wizardPriorSd = (k: number): number => 12 + 7 * k;
-
-/** Varianzmodell: index k (1..20) → σ_k². Empirisch, Bayes-geschrumpft zum Prior (m0 = 30 Beobachtungen). */
-export type WizardVarModel = number[];
-
-export function buildWizardVarModel(pointsByK: ReadonlyMap<number, number[]>, m0 = 30): WizardVarModel {
-  const model: number[] = [0];
-  for (let k = 1; k <= 20; k++) {
-    const xs = pointsByK.get(k) ?? [];
-    const prior = wizardPriorSd(k) ** 2;
-    const emp = xs.length >= 2 ? variance(xs) : prior;
-    model.push(safeDiv(xs.length * emp + m0 * prior, xs.length + m0, prior));
-  }
-  return model;
-}
-
-/**
- * Elo 3.0 – Streuung des VORSPRUNGS zweier Spieler je Runde mit k Karten: index k → E[(p_i − p_j)²]
- * über alle Spieler-Paare aller Runden mit k Karten, Bayes-geschrumpft zum Prior 2σ_k² (m0 Paare).
- * Direkt gemessen statt 2σ² angenommen: Die Rundenpunkte am selben Tisch hängen zusammen.
- */
-export type WizardDiffModel = number[];
 
 export interface SqAcc {
   sum: number;
   n: number;
 }
 
+/* ------------------------------------------------------------- Wizard */
+
+/**
+ * Startwert: typischer Abstand zweier Spieler in einer Runde mit k Karten, √E[(p_i − p_j)²].
+ * Über eine ganze Partie ergibt das rund 220 Punkte zu dritt, 160 zu viert und 125 zu fünft.
+ */
+export const wizardPriorDiffSd = (k: number): number => 18 + 2.7 * k;
+
+/**
+ * Streuung des VORSPRUNGS zweier Spieler je Runde mit k Karten: index k → E[(p_i − p_j)²]
+ * über alle Spieler-Paare aller Runden mit k Karten, Bayes-geschrumpft zum Startwert (m0 Paare).
+ * Direkt am Abstand gemessen: Die Rundenpunkte am selben Tisch hängen zusammen.
+ */
+export type WizardDiffModel = number[];
+
 export function buildWizardDiffModel(diffSqByK: ReadonlyMap<number, SqAcc>, m0 = 30): WizardDiffModel {
   const model: number[] = [0];
   for (let k = 1; k <= 20; k++) {
     const a = diffSqByK.get(k);
-    const prior = 2 * wizardPriorSd(k) ** 2;
-    const n = a?.n ?? 0;
-    model.push(safeDiv((a?.sum ?? 0) + m0 * prior, n + m0, prior));
+    const prior = wizardPriorDiffSd(k) ** 2;
+    model.push(safeDiv((a?.sum ?? 0) + m0 * prior, (a?.n ?? 0) + m0, prior));
   }
   return model;
 }
 
 /** σ_Paar einer Wizard-Partie: √(Σ_Runden E[(p_i − p_j)²]_k) */
 export const wizardPairLuck = (model: WizardDiffModel, ks: readonly number[]): number =>
-  Math.sqrt(Math.max(1, ks.reduce((v, k) => v + (model[k] ?? 2 * wizardPriorSd(k) ** 2), 0)));
+  Math.sqrt(Math.max(1, ks.reduce((v, k) => v + (model[k] ?? wizardPriorDiffSd(k) ** 2), 0)));
 
 /* ------------------------------------------------------------ Canasta */
 
-/** Elo 3.0 – Streuung des Vorsprungs zweier Parteien je Hand: √E[(s_t − s_u)²], geschrumpft zum Prior √2 · 450 */
+const gammaMean = (g: { shift: number; shape: number; scale: number }): number => g.shift + g.shape * g.scale;
+const gammaVar = (g: { shape: number; scale: number }): number => g.shape * g.scale ** 2;
+
+/** Startwert je Hand (≈ 1180 Punkte): eine Partei macht aus, die andere nicht – aus dem Startmodell der Siegchance */
+export const CANASTA_PRIOR_DIFF_SD = Math.sqrt((gammaMean(CAN_PRIOR.out) - gammaMean(CAN_PRIOR.other)) ** 2 + gammaVar(CAN_PRIOR.out) + gammaVar(CAN_PRIOR.other));
+
+/** Streuung des Vorsprungs zweier Parteien je Hand: √E[(s_t − s_u)²], geschrumpft zum Startwert (m0 Paare) */
 export function buildCanastaDiffSd(acc: SqAcc, m0 = 30): number {
-  const prior = 2 * 450 ** 2;
+  const prior = CANASTA_PRIOR_DIFF_SD ** 2;
   return Math.sqrt(Math.max(1, safeDiv(acc.sum + m0 * prior, acc.n + m0, prior)));
 }
 
 /** σ_Paar einer Canasta-Partie: σ_Hand,Paar · √Hände */
 export const canastaPairLuck = (diffSd: number, hands: number): number => Math.max(1, diffSd) * Math.sqrt(Math.max(1, hands));
 
-export interface CanastaPaceModel {
-  mu: number;
-  sd: number;
-  avgHands: number;
-}
+/** So viele Hände dauert eine Partie bis 5000 ohne eigene Daten (Startmodell der Siegchance: 4,8) */
+export const CANASTA_PRIOR_HANDS = 5;
 
-export function buildCanastaPaceModel(handScores: readonly number[], handsPerGame: readonly number[], m0 = 30): CanastaPaceModel {
-  const muPrior = 600;
-  const varPrior = 450 ** 2;
-  const n = handScores.length;
-  const mu = safeDiv(n * mean(handScores, muPrior) + m0 * muPrior, n + m0, muPrior);
-  const v = safeDiv(n * (n >= 2 ? variance(handScores) : varPrior) + m0 * varPrior, n + m0, varPrior);
-  const avgHands = handsPerGame.length ? mean(handsPerGame as number[], 8) : 8;
-  return { mu: Math.max(50, mu), sd: Math.sqrt(Math.max(1, v)), avgHands: Math.max(1, avgHands) };
-}
+/** Erwartete Hände bis 5000 aus euren Partien (auf 5000 umgerechnet), geschrumpft zum Startwert (m0 Partien) */
+export const canastaHandsTo5000 = (handsTo5000: readonly number[], m0 = 3): number => (sum(handsTo5000) + m0 * CANASTA_PRIOR_HANDS) / (handsTo5000.length + m0);
 
 /* ---------------------------------------------------------------- WPA */
 

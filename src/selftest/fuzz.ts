@@ -236,13 +236,28 @@ function checkInvariants(prep: Prepared, snap: DataSnapshot, label: string, chec
     ok: worstElo < 1e-9 && lamOk,
     detail: `max |Σ Grund-ΔElo| = ${worstElo.toExponential(2)} über ${prep.eloWizard.gameSums.size + prep.eloCanasta.gameSums.size + prep.eloCombo.gameSums.size} Wertungs-Partien (inkl. Combo) · λ ${Number.isFinite(lamMin) ? `${lamMin.toFixed(2)}–${lamMax.toFixed(2)}` : '–'} · ${boosted} Einträge in der Einspielphase`,
   });
-  // Elo 3.1: σ im erlaubten Bereich, Combo = Wizard + Canasta
+  // σ im erlaubten Bereich, Combo = Wizard + Canasta
   let sigmaOk = true;
   for (const res of [prep.eloWizard, prep.eloCanasta, prep.eloCombo])
     for (const h of res.history.values()) for (const e of h) if (!(e.rdAfter >= res.params.rdMin - 1e-9 && e.rdBefore <= res.params.rd0 + 1e-9 && Number.isFinite(e.after))) sigmaOk = false;
   const comboOk = [...prep.eloCombo.games].every(([pid, n]) => n === (prep.eloWizard.games.get(pid) ?? 0) + (prep.eloCanasta.games.get(pid) ?? 0));
-  checks.push({ name: `${label}: Elo 3.1 σ ∈ [σ_min, σ₀], Combo = Wizard + Canasta`, ok: sigmaOk && comboOk, detail: `${prep.eloCombo.games.size} Spieler im Combo-Elo` });
-  // Elo-Beleg: Sieg + Abstand + Gegner + Partner + Anteil + Einspielphase = ΔElo, Rating − Start = Σ ΔElo
+  checks.push({ name: `${label}: Elo σ ∈ [σ_min, σ₀], Combo = Wizard + Canasta`, ok: sigmaOk && comboOk, detail: `${prep.eloCombo.games.size} Spieler im Combo-Elo` });
+  // Platz vor Elo: Alleiniger Erster gewinnt, alleiniger Letzter verliert, und jeder Gegner hinter einem bringt Elo
+  let wrong = 0;
+  let soloFirst = 0;
+  for (const res of [prep.eloWizard, prep.eloCanasta, prep.eloCombo])
+    for (const pg of res.perGame.values())
+      for (const e of pg.values()) {
+        const ps = e.parts.pairs;
+        if (ps.some((x) => (x.H === 1 && !(x.S > x.E)) || (x.H === 0 && !(x.S < x.E)))) wrong++;
+        if (ps.every((x) => x.H === 1)) {
+          soloFirst++;
+          if (!(e.delta > 0)) wrong++;
+        }
+        if (ps.every((x) => x.H === 0) && !(e.delta < 0)) wrong++;
+      }
+  checks.push({ name: `${label}: Erster gewinnt Elo, Letzter verliert Elo`, ok: wrong === 0, detail: `${soloFirst} alleinige Siege geprüft · ${wrong} Ausnahmen` });
+  // Elo-Beleg: Platz + Abstand + Gegner + Partner + Anteil + Einspielphase = ΔElo, Rating − Start = Σ ΔElo
   let worstBeleg = 0;
   let worstTotal = 0;
   let entries = 0;

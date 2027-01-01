@@ -4,7 +4,7 @@ import { derivedWizard, liveWizardWp, liveWizardWpNow } from '../../analytics/pr
 import { GAME_PHASES, gamePhaseOf, PHASE_MIN_ROUNDS, PHASE_NAME } from '../../analytics/wizardPhases';
 import type { WizardGame } from '../../domain/types';
 import { assignRestToLast, bidOrder, cardsInRound, draftClosed, emptyDraft, forbiddenForSeat, lockActive, nextBidder, wizardScore } from '../../engine/wizard';
-import { canUndo, finishGame, resumeFinished, setGameStatus, showReport, undo, updateGame, useStore } from '../../store/store';
+import { canUndo, finishGame, resumeFinished, setGameStatus, setStirnrunde, showReport, undo, updateGame, useStore } from '../../store/store';
 import {
   allHit,
   appendRound,
@@ -25,7 +25,7 @@ import { LIGHTS, pulse } from '../ambient';
 import { WinProbBar } from '../charts/charts';
 import { GameDateSheet } from '../components/GameDate';
 import { Page } from '../components/layout';
-import { Avatar, Badge, Button, Card, cx, fmtDateTime, fmtInt, IconButton, InfoTip, Segmented, Sheet, toast } from '../components/ui';
+import { Avatar, Badge, Button, Card, cx, fmtDateTime, fmtInt, IconButton, InfoTip, Segmented, Sheet, toast, Toggle } from '../components/ui';
 import { IconCalendar, IconCheck, IconDots, IconFlag, IconLock, IconPause, IconPencil, IconPlay, IconTrophy, IconUndo } from '../components/icons';
 import { usePlayerMap, usePrepared } from '../hooks';
 import { navigate } from '../nav';
@@ -205,7 +205,7 @@ export function WizardLive({ game }: { game: WizardGame }) {
             {k} {k === 1 ? 'Karte' : 'Karten'}
           </Badge>
           <Badge tone="muted">Geber: {pname(dealer)}</Badge>
-          {game.config.blindFirstRound && r === 0 && <Badge tone="warn">Stirn-Runde (verdeckt)</Badge>}
+          {game.config.blindFirstRound && r === 0 && <Badge tone="warn">Stirnrunde (verdeckt)</Badge>}
           {game.config.noEvenBids && <Badge tone={lock ? 'warn' : 'muted'}>{lock ? 'Darf nicht aufgehen' : 'Runde 1: darf aufgehen'}</Badge>}
           {sheetMode && game.playedAt !== undefined && <Badge tone="muted">gespielt {fmtDateTime(game.playedAt)}</Badge>}
           {!sheetMode && wide && wake === 'active' && <span className="ml-auto text-2xs text-dim">Display bleibt an</span>}
@@ -446,10 +446,10 @@ export function WizardLive({ game }: { game: WizardGame }) {
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2 well p-3 text-sm text-muted">
             Regeln: {game.config.rounds} Runden · {game.config.noEvenBids ? 'Stiche dürfen nicht aufgehen (ab Runde 2)' : 'freie Ansage'}
-            {game.config.blindFirstRound ? ' · Stirn-Runde' : ''}
             {game.config.trackTrump ? ' · Trumpf-Tracking' : ''}
             <InfoTip k="wizardRules" />
           </div>
+          <Toggle checked={game.config.blindFirstRound} onChange={(v) => setStirnrunde([game.id], v)} label="Runde 1 verdeckt (Stirnrunde)" hint="Karte an der Stirn: Alle sehen sie, nur du nicht" />
           {!finished && (
             <Button
               icon={<IconPencil size={18} />}

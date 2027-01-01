@@ -316,7 +316,7 @@ export function AnalyticsCanasta(p: SectionProps) {
         <DataTable rows={ranked} columns={rankCols} rowKey={(r) => r.playerId} defaultSort={{ key: 'pl', dir: 'desc' }} rank={(r) => players.get(r.playerId)?.color} />
       </Card>
 
-      <Card className={WIDE} jump="Elo" title="Canasta-Elo 3.1 – Verlauf" info="canastaElo" n={prep.canasta.length} subtitle="Alle abgeschlossenen Canasta-Partien chronologisch · Vorsprung zählt · filterunabhängig">
+      <Card className={WIDE} jump="Elo" title="Canasta-Elo 4.0 – Verlauf" info="canastaElo" n={prep.canasta.length} subtitle="Alle abgeschlossenen Canasta-Partien chronologisch · Vorsprung zählt · filterunabhängig">
         {eloSeries.length ? (
           <LineChart
             series={eloSeries}

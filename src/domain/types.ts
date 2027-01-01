@@ -65,7 +65,7 @@ export interface WizardConfig {
   rounds: number;
   /** "Stiche dürfen nicht aufgehen": Geber darf nicht so ansagen, dass Σ Ansagen === k */
   noEvenBids: boolean;
-  /** Runde 1 verdeckt (Stirn-Runde) */
+  /** Runde 1 verdeckt (Stirnrunde) */
   blindFirstRound: boolean;
   trackTrump: boolean;
   /** Sitzindex des ersten Gebers */
@@ -176,7 +176,10 @@ export type Game = WizardGame | CanastaGame;
 /* ---------------------------------------------------------------- Settings */
 
 export interface Settings {
+  /** Elo-Lernrate K */
   eloK: number;
+  /** Elo-Fassung, zu der `eloK` gehört (fehlt bis Elo 3.1, siehe domain/settings.ts) */
+  eloV?: number;
   eloStart: number;
   /** Elo-Einspielphase: neue Spieler und Rückkehrer lernen anfangs schneller (bis ×3) */
   eloBoost: boolean;
@@ -207,8 +210,12 @@ export type ThemeId = (typeof THEMES)[number]['id'];
 /** Unbekannte oder fehlende Werte (ältere Backups) → Standard */
 export const themeOf = (t: unknown): ThemeId => THEMES.find((x) => x.id === t)?.id ?? 'mitternacht';
 
+/** Aktuelle Elo-Fassung */
+export const ELO_V = 4;
+
 export const DEFAULT_SETTINGS: Settings = {
-  eloK: 32,
+  eloK: 64,
+  eloV: ELO_V,
   eloStart: 1500,
   eloBoost: true,
   bayesM: 5,

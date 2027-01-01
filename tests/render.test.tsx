@@ -174,7 +174,7 @@ describe('Bühne und Titelbilder', () => {
       const bare = renderToString(<Cover type={type} bare />);
       check(full, type);
       check(bare, `${type}/bare`);
-      expect((full.match(/fan-card/g) ?? []).length).toBe(type === 'canasta' ? 7 : 5);
+      expect((full.match(/fan-card/g) ?? []).length).toBe(type === 'canasta' ? 7 : 6);
       expect(bare).not.toContain('fan-card');
       expect(bare).toContain('cover-glow');
       expect(bare).toContain('aria-hidden="true"');

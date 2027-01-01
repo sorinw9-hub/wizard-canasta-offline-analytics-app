@@ -356,6 +356,12 @@ export function setGameDate(id: string, t: number) {
   updateGame(id, (g) => (g.status === 'finished' ? { ...g, finishedAt: t, updatedAt: Date.now() } : { ...g, playedAt: t, updatedAt: Date.now() }));
 }
 
+/** Stirnrunde (Runde 1 verdeckt) nachträglich an- oder ausschalten. Ändert nur die Auswertung von Runde 1, nicht Punkte oder Elo. */
+export function setStirnrunde(ids: readonly string[], on: boolean) {
+  for (const id of ids)
+    updateGame(id, (g) => (g.type !== 'wizard' || g.config.blindFirstRound === on ? g : { ...g, config: { ...g.config, blindFirstRound: on }, updatedAt: Date.now() }), { undo: false });
+}
+
 /** Vorzeitig beendete Partie weiterspielen (der Report verschwindet, die Partie zählt erst nach dem nächsten Ende wieder) */
 export function resumeFinished(id: string) {
   updateGame(id, (g) => resumeGame(g));

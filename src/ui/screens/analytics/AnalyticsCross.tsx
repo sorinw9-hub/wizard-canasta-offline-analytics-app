@@ -200,7 +200,7 @@ export function AnalyticsCross(p: SectionProps) {
         <DataTable rows={ranked} columns={overallCols} rowKey={(r) => r.playerId} defaultSort={{ key: 'pl', dir: 'desc' }} rank={(r) => colorOf(players, r.playerId)} />
       </Card>
 
-      {/* ---------------------------------------------- Elo 3.1 & Matchups */}
+      {/* ---------------------------------------------- Elo 4.0 & Matchups */}
       <EloRaceCard className={WIDE} prep={prep} players={players} isActive={(id) => !!players.get(id) && !players.get(id)!.archived} />
 
       <EloLadderCard prep={prep} players={players} now={bundle.now} eligibleIds={eligibleIds} onPair={(a, b) => {

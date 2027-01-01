@@ -1,14 +1,5 @@
-import {
-  DEFAULT_CANASTA_BONUSES,
-  DEFAULT_SETTINGS,
-  SCHEMA_VERSION,
-  type BackupFile,
-  type DataSnapshot,
-  type Game,
-  type GameSession,
-  type Player,
-  type Settings,
-} from '../domain/types';
+import { DEFAULT_CANASTA_BONUSES, SCHEMA_VERSION, type BackupFile, type DataSnapshot, type Game, type GameSession, type Player } from '../domain/types';
+import { readSettings } from '../domain/settings';
 import type { Prepared } from '../analytics/prepare';
 import type { EloEntry } from './elo';
 import { derivedCanasta, derivedWizard, gameTime } from '../analytics/prepare';
@@ -82,7 +73,7 @@ export function parseBackup(text: string): ParseResult {
   const pIds = new Set((players as Player[]).map((p) => p.id));
   const orphan = (games as Game[]).find((g) => g.seats.some((s) => !pIds.has(s)));
   if (orphan) return { ok: false, error: `Spiel ${orphan.id} referenziert unbekannte Spieler` };
-  const settings: Settings = { ...DEFAULT_SETTINGS, ...(isObj(raw.settings) ? (raw.settings as Partial<Settings>) : {}) };
+  const settings = readSettings(raw.settings);
   return {
     ok: true,
     data: { players: players as Player[], sessions: sessions as GameSession[], games: (games as Game[]).map(migrateGame), settings },

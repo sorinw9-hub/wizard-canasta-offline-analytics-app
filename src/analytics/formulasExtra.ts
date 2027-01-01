@@ -89,15 +89,15 @@ export const EXTRA_FORMULAS = {
   eloForecast: {
     title: 'Elo-Prognosegüte',
     math: [
-      String.raw`P_{ij} = \frac{1}{1 + 10^{-g(\sigma_{ij})\,(R_i - R_j)/400}}, \quad \sigma_{ij} = \sqrt{\sigma_i^2 + \sigma_j^2}`,
+      String.raw`P_{ij} = \frac{1}{1 + 10^{-g(\sigma_{ij})\,(R_i - R_j)/1200}}, \quad \sigma_{ij} = \sqrt{\sigma_i^2 + \sigma_j^2}`,
       String.raw`\mathrm{Brier} = \frac{1}{P} \sum_{(i,j)} \left( P_{ij} - S_{ij} \right)^2`,
       String.raw`\mathrm{Brier}_{\text{Münze}} = \frac{1}{P} \sum_{(i,j)} \left( \tfrac{1}{2} - S_{ij} \right)^2`,
       String.raw`\mathrm{Skill} = \left( 1 - \frac{\mathrm{Brier}}{\mathrm{Brier}_{\text{Münze}}} \right) \cdot 100\,\%`,
       String.raw`\text{Zufall} = \pm 1{,}96 \cdot \frac{100\,\%}{\mathrm{Brier}_{\text{Münze}}} \cdot \frac{1}{P}\sqrt{\tfrac{G}{G-1} \sum_{g} \left( D_g - P_g \bar d \right)^2}`,
     ],
     where: [
-      [String.raw`R_i,\ \sigma_i`, 'Elo 3.1 und Unsicherheit von i VOR der Partie (Canasta: Ø der Partei)'],
-      [String.raw`g(\sigma)`, 'Dämpfung durch Unsicherheit (siehe ⓘ Unsicherheit)'],
+      [String.raw`R_i,\ \sigma_i`, 'Elo 4.0 und Unsicherheit von i VOR der Partie (Canasta: Ø der Partei)'],
+      [String.raw`g(\sigma)`, 'Dämpfung durch Unsicherheit wie bei ⓘ Unsicherheit, hier mit q = ln 10 / 1200'],
       [String.raw`P_{ij}`, 'vorhergesagte Chance, dass i vor j landet'],
       [String.raw`S_{ij}`, 'Ergebnis: 1 vor, ½ gleich, 0 hinter j'],
       [String.raw`P`, 'Anzahl bewerteter Gegner-Paare'],
@@ -111,90 +111,93 @@ export const EXTRA_FORMULAS = {
     read: 'Skill um 0 % bedeutet: Ergebnisse sind (noch) kaum vorhersagbar – typisch bei wenigen Partien oder sehr ausgeglichenen Gruppen. Erst wenn der Skill außerhalb der Zufallsspanne liegt, ist er belastbar: positiv heißt echter Vorhersagewert, negativ, dass die Ratings im Moment eher in die Irre führen.',
   },
   eloCompare: {
-    title: 'Elo 3.1 vs. klassisches Elo',
+    title: 'Elo 4.0 vs. klassisches Elo',
     math: [
-      String.raw`\text{Gewinn} = \frac{\mathrm{Brier}_{\text{klassisch}} - \mathrm{Brier}_{3.1}}{\mathrm{Brier}_{\text{klassisch}}} \cdot 100\,\%`,
+      String.raw`\text{Gewinn} = \frac{\mathrm{Brier}_{\text{klassisch}} - \mathrm{Brier}_{4.0}}{\mathrm{Brier}_{\text{klassisch}}} \cdot 100\,\%`,
       String.raw`\mathrm{Brier} = \frac{1}{P}\sum_{(i,j)} (P_{ij} - S_{ij})^2`,
     ],
     where: [
       [String.raw`P_{ij}`, 'Prognose „i vor j“ aus den Ratings VOR der Partie'],
       [String.raw`S_{ij}`, 'tatsächliches Ergebnis: 1 / ½ / 0'],
-      [String.raw`\mathrm{Brier}_{\text{klassisch}}`, 'klassisches Elo: nur Sieg/Niederlage, ohne Unsicherheit, gleiche Lernrate K'],
+      [String.raw`\mathrm{Brier}_{\text{klassisch}}`, 'klassisches Elo wie im Schach: nur Sieg/Niederlage, Lernrate K = 32, 400 Punkte ≙ 10 : 1, ohne Unsicherheit'],
       [String.raw`P`, 'bewertete Gegner-Paare'],
     ],
     words:
-      'Beide Systeme laufen parallel über dieselben Partien. Für jedes Gegner-Paar wird vor dem Spiel eine Prognose abgegeben und mit dem Ergebnis verglichen. Ein positiver Gewinn heißt: Elo 3.1 (Abstand, Gegnerstärke, Feldgröße, Partner, Unsicherheit und Einspielphase) sagt die Ergebnisse besser voraus als das klassische Elo.\n\nKartenspiele sind glückslastig – große Sprünge sind deshalb nicht zu erwarten. In Simulationen mit bekannter wahrer Spielstärke war der Prognosefehler von Elo 3.1 kleiner als beim klassischen Elo: bei Wizard um etwa 0,6 %, bei Canasta um 0,8 %, im Combo-Elo um 1,1 %. Bei einer einzelnen Gruppe mit wenigen Dutzend Partien schwankt der Wert aber zufällig um ein paar Prozent in beide Richtungen; der deutlichere Vorteil ist, dass die Rangfolge früher stimmt.',
-    example: 'Brier klassisch 0,2310, Elo 3.1 0,2290 → Gewinn = (0,2310 − 0,2290) / 0,2310 = +0,87 %.',
-    read: 'Über 0 %: Elo 3.1 ist auf euren Daten besser. Die Bewertung nutzt immer die Ratings VOR der jeweiligen Partie – es sind echte Prognosen, kein Rückblick.',
+      'Beide Systeme laufen parallel über dieselben Partien. Für jedes Gegner-Paar wird vor dem Spiel eine Prognose abgegeben und mit dem Ergebnis verglichen. Ein positiver Gewinn heißt: Elo 4.0 (Platz, Abstand, Gegnerstärke, Feldgröße, Partner, Unsicherheit und Einspielphase) sagt die Ergebnisse besser voraus als das klassische Elo.\n\nKartenspiele sind glückslastig – große Sprünge sind deshalb nicht zu erwarten. In Simulationen mit bekannter wahrer Spielstärke war der Prognosefehler von Elo 4.0 kleiner als beim klassischen Elo: bei Wizard um etwa 0,8 %, bei Canasta um 0,2 %, im Combo-Elo um 1,3 %. Bei einer einzelnen Gruppe mit wenigen Dutzend Partien schwankt der Wert aber zufällig um ein paar Prozent in beide Richtungen.',
+    example: 'Brier klassisch 0,2310, Elo 4.0 0,2290 → Gewinn = (0,2310 − 0,2290) / 0,2310 = +0,87 %.',
+    read: 'Über 0 %: Elo 4.0 ist auf euren Daten besser. Die Bewertung nutzt immer die Ratings VOR der jeweiligen Partie – es sind echte Prognosen, kein Rückblick.',
   },
   comboElo: {
     title: 'Combo-Elo (Wizard + Canasta)',
     math: [
       String.raw`R^{\text{Combo}}_i \leftarrow R^{\text{Combo}}_i + \Delta R_i \quad \text{für jede Partie, zeitlich sortiert}`,
-      String.raw`\Delta R_i = \frac{K}{\sqrt{2(T - 1)}}\sum_{u \ne t} \left( \Phi\left( \frac{P_t - P_u}{\sigma_{\text{Paar}}} \right) - E_{tu} \right) \cdot m_i \cdot \lambda_t`,
+      String.raw`\Delta R_i = \frac{K}{\sqrt{2(T - 1)}}\sum_{u \ne t} \left( S_{tu} - E_{tu} \right) \cdot m_i \cdot \lambda_t`,
+      String.raw`S_{tu} = 0{,}7 \cdot H_{tu} + 0{,}3 \cdot \Phi\left( \frac{P_t - P_u}{\sigma_{\text{Paar}}} \right)`,
     ],
     where: [
       [String.raw`R^{\text{Combo}}_i`, 'eine einzige Wertung über alle Partien beider Spiele (Start 1500)'],
       [String.raw`t,\ u,\ T`, 'Parteien der Partie (Wizard: jeder für sich) und ihre Anzahl'],
+      [String.raw`H_{tu}`, 'Platz: 1 vor u, ½ gleichauf, 0 dahinter'],
       [String.raw`\sigma_{\text{Paar}}`, 'Glücks-Streuung des Abstands in der jeweiligen Partie – macht Wizard- und Canasta-Vorsprünge vergleichbar'],
       [String.raw`E_{tu}`, 'Erwartung aus den Combo-Ratings vor der Partie'],
       [String.raw`m_i`, 'Anteil am Team-Ergebnis (Wizard und gleiche Unsicherheit: 1)'],
       [String.raw`\lambda_t`, 'Lernfaktor der Einspielphase (eingespielt: 1)'],
     ],
     words:
-      'Das Combo-Elo ist EINE Wertung für beide Spiele. Alle abgeschlossenen Partien – Wizard und Canasta – laufen in zeitlicher Reihenfolge durch dieselbe Elo-3.1-Rechnung. Ein Vorsprung wird immer relativ zur Glücks-Streuung des jeweiligen Spiels gemessen: Ein 150-Punkte-Sieg in Wizard und ein 1300-Punkte-Sieg in Canasta können so gleich viel wert sein.\n\nDas Gewicht 1/√(2(T − 1)) je Gegner sorgt dafür, dass eine Wizard-Runde zu viert und ein Canasta-Duell Team gegen Team fair zueinander zählen: Die Wizard-Partie hat mehr Gegner, jedes Duell darin zählt dafür weniger. Das Combo-Elo ist kein Mittelwert aus Wizard- und Canasta-Elo: Gegner-Stärke wird spielübergreifend gemessen, und wer beide Spiele spielt, sammelt doppelt Information. Es beantwortet die Frage „Wer ist insgesamt die stärkste Person am Spieltisch?“.',
+      'Das Combo-Elo ist EINE Wertung für beide Spiele. Alle abgeschlossenen Partien – Wizard und Canasta – laufen in zeitlicher Reihenfolge durch dieselbe Elo-4.0-Rechnung. Der Platz zählt in beiden Spielen gleich viel; ein Vorsprung wird immer relativ zur Glücks-Streuung des jeweiligen Spiels gemessen: 150 Punkte Vorsprung in Wizard zu dritt und 1800 in Canasta können so gleich viel wert sein.\n\nDas Gewicht 1/√(2(T − 1)) je Gegner sorgt dafür, dass eine Wizard-Runde zu viert und ein Canasta-Duell Team gegen Team fair zueinander zählen: Die Wizard-Partie hat mehr Gegner, jedes Duell darin zählt dafür weniger. Das Combo-Elo ist kein Mittelwert aus Wizard- und Canasta-Elo: Gegner-Stärke wird spielübergreifend gemessen, und wer beide Spiele spielt, sammelt doppelt Information. Es beantwortet die Frage „Wer ist insgesamt die stärkste Person am Spieltisch?“.',
     example:
-      'Ben (Combo 1500, eingespielt) gewinnt einen Wizard-Abend zu viert mit Ø S = 0,75 gegen Ø E = 0,50 → 32 / √6 · 3 · 0,25 = +9,8. In der folgenden Canasta-Partie verliert sein Team knapp: S = 0,40, E = 0,50 → 32 / √2 · (−0,10) = −2,3. Combo-Elo danach: 1507,5.',
-    read: 'In Simulationen trifft Combo-Elo 3.1 die wahre Rangfolge deutlich früher als Combo-Elo 2.0 (Rangkorrelation nach 15 von 60 Partien 0,58 statt 0,49, am Ende 0,77 statt 0,70) und sagt Ergebnisse besser voraus. Ob es auf euren Daten besser vorhersagt als die Einzel-Wertungen, zeigt die Karte „Elo-Prognosegüte“ (Reiter Combo).',
+      'Ben (Combo 1500, eingespielt) gewinnt einen Wizard-Abend zu viert mit Ø S = 0,90 gegen Ø E = 0,50 → 64 / √6 · 3 · 0,40 = +31,4. In der folgenden Canasta-Partie verliert sein Team knapp: S = 0,12, E = 0,50 → 64 / √2 · (−0,38) = −17,2. Combo-Elo danach: 1514,2.',
+    read: 'In Simulationen sagt Combo-Elo 4.0 Ergebnisse genauso gut voraus wie Elo 3.1 und trifft die wahre Rangfolge fast gleich gut (Rangkorrelation nach 15 von 60 Partien 0,56 statt 0,57, am Ende 0,73 statt 0,74). Ob es auf euren Daten besser vorhersagt als die Einzel-Wertungen, zeigt die Karte „Elo-Prognosegüte“ (Reiter Combo).',
   },
   league: {
     title: 'Elo-Ligen',
     math: [
       String.raw`d = \text{Elo} - 1500`,
-      String.raw`\text{Bronze} < -70 \le \text{Silber} < -20 \le \text{Gold} < 30 \le \text{Platin} < 80 \le \text{Diamant} < 140 \le \text{Legende}`,
+      String.raw`\text{Bronze} < -200 \le \text{Silber} < -50 \le \text{Gold} < 100 \le \text{Platin} < 250 \le \text{Diamant} < 400 \le \text{Legende}`,
     ],
     where: [[String.raw`d`, 'Abstand deiner gerundeten Combo-Elo zum Startwert']],
     words:
       'Die Liga gibt deinem Elo-Bereich einen Namen, gerechnet wird überall weiter mit der Elo selbst. Weil alle bei 1500 starten, beginnen alle in Gold. Wer dazugewinnt, steigt in Platin, Diamant und schließlich Legende auf, wer verliert, rutscht nach Silber oder Bronze.\n\nGezählt wird die Combo-Elo über beide Spiele. Nach jeder Partie kann sich die Liga ändern; ein Aufstieg wird in der Siegerehrung gefeiert. In den ersten Partien geht das schnell, weil die Einspielphase die Elo stärker bewegt.',
-    example: 'Combo-Elo 1565 → d = +65 → Platin, noch 15 bis Diamant.',
-    read: 'Die Grenzen sind fest gewählt, damit sich ein Aufstieg nach etwas anfühlt. Bei wenigen Partien ist die Liga so unsicher wie die Elo selbst: Steht dort ± 100, kann die wahre Liga eine Stufe höher oder tiefer liegen.',
+    example: 'Combo-Elo 1640 → d = +140 → Platin, noch 110 bis Diamant.',
+    read: 'Die Grenzen sind fest gewählt, damit sich ein Aufstieg nach etwas anfühlt. Bei wenigen Partien ist die Liga so unsicher wie die Elo selbst: Steht dort ± 150, kann die wahre Liga eine Stufe höher oder tiefer liegen.',
   },
   eloSigma: {
     title: 'Unsicherheit σ, 95-%-Bereich & „vorläufig“',
     math: [
       String.raw`\sigma_{\text{neu}} = \max\left( \sigma_{\min},\ \frac{1}{\sqrt{1/\sigma^2 + I}} \right)`,
-      String.raw`I = q^2 \sum_{u} w\, g(\sigma_u)^2\, E_u (1 - E_u), \quad q = \frac{\ln 10}{400}`,
+      String.raw`I = q^2 \sum_{u} w\, g(\sigma_u)^2\, E_u (1 - E_u), \quad q = \frac{\ln 10}{700}`,
       String.raw`g(\sigma) = \frac{1}{\sqrt{1 + 3q^2\sigma^2/\pi^2}}`,
       String.raw`\sigma_{\text{Pause}} = \min\left( \sigma_0,\ \sqrt{\sigma^2 + c^2 \cdot \text{Tage}} \right)`,
       String.raw`\text{95-\%-Bereich: } R \pm 1,96\,\sigma`,
     ],
     where: [
-      [String.raw`\sigma`, 'Unsicherheit des Ratings (Start σ₀ = 200)'],
+      [String.raw`\sigma`, 'Unsicherheit des Ratings (Start σ₀ = 350)'],
       [String.raw`I`, 'Information der Partie: wie viel sie über deine Stärke verrät'],
       [String.raw`w`, 'Gewicht 1/√(T − 1) je Gegner – mehr Gegner liefern mehr Information, aber nicht im gleichen Maß (die Vergleiche hängen zusammen)'],
       [String.raw`E_u`, 'Glicko-Erwartung gegen Gegner u'],
-      [String.raw`\sigma_{\min}`, 'Untergrenze √(K/q) ≈ 74,6 bei K = 32: genauer kann ein Rating mit fester Lernrate nicht werden'],
+      [String.raw`\sigma_{\min}`, 'Untergrenze √(K/q) ≈ 139,5 bei K = 64: genauer kann ein Rating mit fester Lernrate nicht werden'],
       [String.raw`c`, 'Pausen-Zuwachs: nach 2 Jahren ohne Partie ist σ wieder bei σ₀'],
     ],
     words:
-      'Jedes Rating ist eine Schätzung. σ (Sigma) misst, wie genau sie ist – nach dem Glicko-Prinzip von Mark Glickman. Neue Spieler starten mit σ = 200; jede Partie liefert Information I und senkt σ, stärker bei Gegnern mit sicherem Rating. In Pausen wächst σ wieder, weil sich die Spielstärke inzwischen verändert haben kann.\n\nσ zeigt, wie sicher sich die App ist: Der 95-%-Bereich R ± 1,96σ zeigt, wo die wahre Stärke wahrscheinlich liegt. Prognosen werden bei unsicheren Ratings vorsichtiger (Faktor g(σ)), und Ratings mit σ über 140 gelten als „vorläufig“ – etwa die ersten 2 bis 4 Partien oder nach rund 10 Monaten Pause. σ steuert außerdem die Einspielphase: Solange σ über der Untergrenze liegt, zählt jede Partie mehr – ganz neu dreifach (siehe „Einspielphase“). Im Canasta-Team verteilt σ zusätzlich das Team-Ergebnis: Wer unsicherer eingestuft ist, trägt den größeren Anteil.',
+      'Jedes Rating ist eine Schätzung. σ (Sigma) misst, wie genau sie ist – nach dem Glicko-Prinzip von Mark Glickman. Neue Spieler starten mit σ = 350; jede Partie liefert Information I und senkt σ, stärker bei Gegnern mit sicherem Rating. In Pausen wächst σ wieder, weil sich die Spielstärke inzwischen verändert haben kann.\n\nσ zeigt, wie sicher sich die App ist: Der 95-%-Bereich R ± 1,96σ zeigt, wo die wahre Stärke wahrscheinlich liegt. Prognosen werden bei unsicheren Ratings vorsichtiger (Faktor g(σ)), und Ratings mit σ über 245 gelten als „vorläufig“ – etwa die ersten 2 bis 4 Partien oder nach gut 9 Monaten Pause. σ steuert außerdem die Einspielphase: Solange σ über der Untergrenze liegt, zählt jede Partie mehr – ganz neu dreifach (siehe „Einspielphase“). Im Canasta-Team verteilt σ zusätzlich das Team-Ergebnis: Wer unsicherer eingestuft ist, trägt den größeren Anteil.',
     example:
-      'σ₀ = 200, Gegner mit σ = 100 → nach 1 Partie zu viert ≈ 162, nach 2 ≈ 140 (nicht mehr vorläufig), nach 5 ≈ 105, nach 10 ≈ 80 (Untergrenze 74,6). Wer mit σ = 80 ein halbes Jahr pausiert: √(80² + 47,2 · 182) ≈ 122. Ein Rating von 1580 mit σ = 80 heißt: Die wahre Stärke liegt mit 95 % zwischen 1423 und 1737.',
+      'σ₀ = 350, Gegner mit σ = 175 → nach 1 Partie zu viert ≈ 284, nach 2 knapp unter 245 (nicht mehr vorläufig), nach 5 ≈ 184, nach 10 ≈ 140 (Untergrenze 139,5). Wer mit σ = 140 ein halbes Jahr pausiert: √(140² + 141,2 · 182) ≈ 213. Ein Rating von 1580 mit σ = 140 heißt: Die wahre Stärke liegt mit 95 % zwischen 1306 und 1854.',
     read: 'Überlappen sich die Bereiche zweier Spieler stark, ist ihr Rangunterschied (noch) nicht belastbar – siehe Matchup-Matrix, „wirklich stärker“. Bei glückslastigen Kartenspielen bleiben die Bereiche lange breit; das ist ehrlich, kein Fehler.',
   },
   eloBeleg: {
     title: 'Elo-Beleg: woraus sich ±Elo zusammensetzt',
     math: [
-      String.raw`\Delta R_i = \text{Sieg} + \text{Abstand} + \text{Gegner} + \text{Partner} + \text{Anteil} + \text{Einspielphase}`,
-      String.raw`\text{Sieg} = c \sum_{j} (H_{ij} - \tfrac{1}{2}), \quad \text{Abstand} = c \sum_{j} (S_{ij} - H_{ij})`,
+      String.raw`\Delta R_i = \text{Platz} + \text{Abstand} + \text{Gegner} + \text{Partner} + \text{Anteil} + \text{Einspielphase}`,
+      String.raw`\text{Platz} = 0{,}7\,c \sum_{j} (H_{ij} - \tfrac{1}{2}), \quad \text{Abstand} = 0{,}3\,c \sum_{j} (M_{ij} - \tfrac{1}{2})`,
       String.raw`\text{Gegner} = c \sum_{j} (\tfrac{1}{2} - E^{0}_{ij}), \quad \text{Partner} = c \sum_{j} (E^{0}_{ij} - E_{ij})`,
       String.raw`\text{Anteil} = K w\,(m_i - \bar{m}) \sum_{j} (S_{ij} - E_{ij}), \quad c = K w\,\bar{m}`,
-      String.raw`\text{Einspielphase} = (\lambda_t - 1) \cdot (\text{Sieg} + \cdots + \text{Anteil})`,
+      String.raw`\text{Einspielphase} = (\lambda_t - 1) \cdot (\text{Platz} + \cdots + \text{Anteil})`,
     ],
     where: [
       [String.raw`j`, 'gegnerische Parteien der Partie'],
-      [String.raw`H_{ij}`, 'hartes Ergebnis: 1 vor, ½ gleichauf, 0 hinter j'],
-      [String.raw`S_{ij}`, 'weiches Ergebnis Φ(Abstand / σ_Paar) – siehe Wizard-Elo'],
+      [String.raw`H_{ij}`, 'Platz: 1 vor, ½ gleichauf, 0 hinter j'],
+      [String.raw`M_{ij}`, 'Abstand: Φ(Vorsprung / σ_Paar), ½ bei Gleichstand, nahe 1 bei klarem Vorsprung, nahe 0 bei klarem Rückstand'],
+      [String.raw`S_{ij}`, 'Ergebnis-Wert 0,7 · H + 0,3 · M – siehe Wizard-Elo'],
       [String.raw`E_{ij}`, 'Erwartung aus den Partei-Ratings vor der Partie (Team: Ø mit Partner)'],
       [String.raw`E^{0}_{ij}`, 'Erwartung aus deinem eigenen Rating gegen j – ohne Partner'],
       [String.raw`w`, 'Gewicht je Gegner 1/√(2(T − 1)), T = Parteien'],
@@ -202,30 +205,29 @@ export const EXTRA_FORMULAS = {
       [String.raw`\lambda_t`, 'Lernfaktor der Einspielphase deiner Partei: 3 für ganz Neue, 1 für Eingespielte'],
     ],
     words:
-      'Der Elo-Beleg zerlegt deine Elo-Änderung einer Partie in bis zu sechs Posten, die zusammen genau die Änderung ergeben.\n\nSieg / Niederlage: was das reine Ergebnis gegen gleich starke Gegner bringen würde – jeder geschlagene Gegner zählt +½, jeder vor dir −½.\n\nAbstand: die Korrektur für den Abstand. Ein knapper Sieg gibt einen Teil des Sieg-Postens zurück, eine knappe Niederlage holt einen Teil des Verlusts zurück.\n\nGegnerstärke: Gegen stärkere Gegner gibt es mehr, gegen schwächere weniger – gemessen mit deinem eigenen Rating.\n\nPartner (nur Canasta): Das Team-Rating ist der Durchschnitt beider Partner. Mit einem stärkeren Partner seid ihr eher Favorit – das kostet einen Teil; mit einem schwächeren Partner gibt es etwas dazu.\n\nAnteil im Team (nur Canasta): Wer unsicherer eingestuft ist, trägt mehr vom Team-Ergebnis, wer sicherer eingestuft ist, weniger.\n\nEinspielphase: Ist die Einstufung noch unsicher (neu oder lange Pause), zählt die ganze Partie mehr. Der Posten ist der Zuschlag (λ − 1) × Summe der übrigen Posten – in der ersten Partie verdoppelt er sie (Faktor 3), bei Eingespielten fällt er weg.',
+      'Der Elo-Beleg zerlegt deine Elo-Änderung einer Partie in bis zu sechs Posten, die zusammen genau die Änderung ergeben.\n\nPlatz: der wichtigste Posten. Jeder Gegner hinter dir bringt gleich viel, jeder vor dir kostet gleich viel – egal, wie knapp es war.\n\nAbstand: Je klarer du vorn liegst, desto mehr kommt dazu; je klarer du hinten liegst, desto mehr geht ab. Gegen einen einzelnen Gegner ist der Posten höchstens 3/7 so groß wie der Platz.\n\nGegnerstärke: Gegen stärkere Gegner gibt es etwas mehr, gegen schwächere etwas weniger – gemessen mit deinem eigenen Rating.\n\nPartner (nur Canasta): Das Team-Rating ist der Durchschnitt beider Partner. Mit einem stärkeren Partner seid ihr eher Favorit – das kostet einen Teil; mit einem schwächeren Partner gibt es etwas dazu. Gegnerstärke und Partner zusammen können einen Sieg kleiner machen, aber nie ins Minus drehen.\n\nAnteil im Team (nur Canasta): Wer unsicherer eingestuft ist, trägt mehr vom Team-Ergebnis, wer sicherer eingestuft ist, weniger.\n\nEinspielphase: Ist die Einstufung noch unsicher (neu oder lange Pause), zählt die ganze Partie mehr. Der Posten ist der Zuschlag (λ − 1) × Summe der übrigen Posten – in der ersten Partie kommt noch einmal das Doppelte dazu (Faktor 3), bei Eingespielten fällt er weg.',
     example:
-      'Anna (1550, σ 80) gewinnt mit Ben (1450, σ 160) gegen Clara und Dana (je 1500) mit 5200 : 3900: Sieg +11,3 · Abstand −6,3 (1300 Punkte Vorsprung bei Glücks-Streuung ± 2205) · Gegner −1,1 (Anna ist stärker als die Gegner) · Partner +1,1 (Ben ist schwächer als Anna) · Anteil −3,0 (Anna ist sicherer eingestuft und trägt nur 20 %) = +2,0 vor der Einspielphase. Das Team ist noch unsicher eingestuft (σ 126 → ×1,61): Einspielphase +1,2 → zusammen +3,2.',
-    read: 'Ein großer negativer Abstand-Posten bei einem Sieg heißt: knapp gewonnen. Ein großer positiver Gegner-Posten heißt: Du warst Außenseiter. Der Beleg nutzt die Ratings vor der Partie – so, wie sie in die Rechnung eingingen. Die Summe aller Belege zeigt das Profil unter „Woher deine Elo kommt“.',
+      'Anna (1600, σ 140) gewinnt mit Ben (1400, σ 280) gegen Clara und Dana (je 1500) mit 5200 : 3900: Platz +15,8 · Abstand +2,6 (1300 Punkte Vorsprung bei Glücks-Streuung ± 2640) · Gegnerstärke −1,4 (Anna ist stärker als die Gegner) · Partner +1,4 (Ben ist schwächer als Anna) · Anteil −11,0 (Anna ist sicherer eingestuft und trägt nur 20 %) = +7,4 vor der Einspielphase. Das Team ist noch unsicher eingestuft (σ 221 → ×1,57): Einspielphase +4,2 → zusammen +11,6.',
+    read: 'Fast immer ist der Platz der größte Posten. Ein kleiner Abstand-Posten heißt: Es war knapp. Ein positiver Posten bei der Gegnerstärke heißt: Deine Gegner waren im Schnitt stärker als du. Der Beleg nutzt die Ratings vor der Partie – so, wie sie in die Rechnung eingingen. Die Summe aller Belege zeigt das Profil unter „Woher deine Elo kommt“.',
   },
   eloStakes: {
     title: 'Elo-Einsatz: was knapp oder klar bringt',
     math: [
-      String.raw`\Delta R_i(\Delta p) = \lambda_t \cdot K w \sum_{j} \left( \Phi\left( \frac{\Delta p}{\sigma_{\text{Paar}}} \right) - E_{ij} \right) \cdot m_i`,
-      String.raw`\text{knapp: } \Phi = 0,6 \Rightarrow \Delta p = 0,25\,\sigma_{\text{Paar}}, \quad \text{klar: } \Phi = 0,9 \Rightarrow \Delta p = 1,28\,\sigma_{\text{Paar}}`,
-      String.raw`\Delta p^{*} = \sigma_{\text{Paar}} \cdot \Phi^{-1}(E)`,
+      String.raw`\Delta R_i(\Delta p) = \lambda_t \cdot K w \sum_{j} \left( S(\Delta p) - E_{ij} \right) \cdot m_i`,
+      String.raw`S(\Delta p) = 0{,}7 \cdot H + 0{,}3 \cdot \Phi\left( \frac{\Delta p}{\sigma_{\text{Paar}}} \right)`,
+      String.raw`\text{knapp: } \Delta p = 0{,}25\,\sigma_{\text{Paar}} \Rightarrow S = 0{,}88, \quad \text{klar: } \Delta p = 1{,}28\,\sigma_{\text{Paar}} \Rightarrow S = 0{,}97`,
     ],
     where: [
       [String.raw`\Delta p`, 'Endstand-Abstand zu den Gegnern (bei mehr als zwei Parteien: zu allen anderen, die untereinander gleichauf sind)'],
+      [String.raw`H`, 'Platz: 1 vorn, 0 hinten'],
       [String.raw`\sigma_{\text{Paar}}`, 'typische Glücks-Streuung für diesen Aufbau: Wizard nach Rundenzahl, Canasta nach Zielpunktzahl (erwartete Hände)'],
       [String.raw`E_{ij}`, 'Erwartung aus den aktuellen Ratings (Team: Ø)'],
       [String.raw`w,\ m_i,\ \lambda_t`, 'Gewicht je Gegner, Anteil im Team und Lernfaktor der Einspielphase – wie im Elo-Beleg'],
-      [String.raw`\Delta p^{*}`, 'Break-even: ab diesem Vorsprung gewinnt man Elo'],
-      [String.raw`\Phi^{-1}`, 'Umkehrfunktion der Standardnormalverteilung'],
     ],
     words:
-      'Vor dem Start zeigt die App für jede Person, was ein knapper oder klarer Sieg bringen und eine knappe oder klare Niederlage kosten würde – mit genau diesen Gegnern und Partnern. „Knapp“ heißt: weiches Ergebnis 60 %, also rund ein Viertel der Glücks-Streuung Vorsprung. „Klar“ heißt 90 %, gut eine ganze Glücks-Streuung.\n\nFavoriten riskieren mehr, als sie gewinnen können: Ihr Break-even-Vorsprung Δp* ist positiv – erst darüber gibt es Elo. Außenseiter gewinnen dagegen schon Elo, wenn sie knapp verlieren. Wer in der Einspielphase ist, setzt mehr: Gewinn und Verlust sind mit dem Lernfaktor λ multipliziert, der Break-even bleibt gleich. Mit „Combo“ siehst du dasselbe für das Combo-Elo. Die Elo-Kurve zeigt jeden Abstand dazwischen.',
+      'Vor dem Start zeigt die App für jede Person, was ein knapper oder klarer Sieg bringen und eine knappe oder klare Niederlage kosten würde – mit genau diesen Gegnern und Partnern. „Knapp“ heißt: rund ein Viertel der Glücks-Streuung Vorsprung, „klar“ gut eine ganze.\n\nJeder Sieg bringt Elo, jede Niederlage kostet. Weil der Platz 70 % zählt, liegen knapp und klar nicht weit auseinander. Favoriten riskieren etwas mehr, als sie gewinnen können; bei Außenseitern ist es umgekehrt. Wer in der Einspielphase ist, setzt mehr: Gewinn und Verlust sind mit dem Lernfaktor λ multipliziert. Mit „Combo“ siehst du dasselbe für das Combo-Elo.\n\nDie Elo-Kurve zeigt jeden Abstand dazwischen. Der Sprung in der Mitte ist der Platz – vorn oder hinten –, nach außen kommt nur noch der Abstand dazu.',
     example:
-      'Team A (1580 und 1540, Ø 1560) gegen Team B (je 1500), alle eingespielt, Ziel 5000 → σ_Paar ≈ 2205. E = 56 % → Break-even 2205 · Φ⁻¹(0,56) ≈ 340 Punkte. Team A: knapp gewonnen (+560) +0,9, klar gewonnen (+2830) +7,7, knapp verloren −3,6, klar verloren −10,4. Team B spiegelbildlich. Wäre der 1540er ganz neu, zählte Team A doppelt (Team-σ → λ = 2): klarer Sieg +3,8 für den Eingespielten, +27,0 für den Neuen.',
+      'Team A (1650 und 1550, Ø 1600) gegen Team B (je 1500), alle eingespielt, Ziel 5000 → σ_Paar ≈ 2640, E = 53 %. Team A: knapp gewonnen (+670) +15,8, klar gewonnen (+3380) +19,9, knapp verloren −18,6, klar verloren −22,7. Team B spiegelbildlich. Wäre die Person mit 1550 ganz neu, zählte Team A doppelt (Team-σ → λ = 2): klarer Sieg +10,9 für die eingespielte, +68,6 für die neue Person.',
     read: 'Die Werte sind Prognosen mit den Ratings von heute; nach jeder Partie verschieben sie sich. Die Glücks-Streuung kommt aus euren bisherigen Partien – mit mehr Daten wird sie genauer.',
   },
   eloEinspiel: {
@@ -238,54 +240,56 @@ export const EXTRA_FORMULAS = {
     where: [
       [String.raw`\lambda_t`, 'Lernfaktor der Partei t: 3 für ganz Neue, 1 für Eingespielte'],
       [String.raw`\sigma_t`, 'Unsicherheit der Partei vor der Partie (Wizard: deine eigene, Canasta-Team: aus beiden Partnern, inklusive Pause)'],
-      [String.raw`\sigma_0,\ \sigma_{\min}`, 'Start-Unsicherheit 200 und Untergrenze ≈ 74,6 (bei K = 32)'],
+      [String.raw`\sigma_0,\ \sigma_{\min}`, 'Start-Unsicherheit 350 und Untergrenze ≈ 139,5 (bei K = 64)'],
       [String.raw`\beta`, 'Zusatz-Lernrate für ganz Neue: 2, also Faktor 3'],
-      [String.raw`\Delta R_p^{\text{Grund}}`, 'Änderung ohne Einspielphase: Sieg, Abstand, Gegner, Partner und Anteil'],
+      [String.raw`\Delta R_p^{\text{Grund}}`, 'Änderung ohne Einspielphase: Platz, Abstand, Gegnerstärke, Partner und Anteil'],
     ],
     words:
-      'Am Anfang weiß die App noch nichts über eine Person – jede Partie verrät deshalb viel. In der Einspielphase bewegt sich die Elo stärker, damit Neue schnell dort ankommen, wo sie hingehören: Die erste Partie zählt dreifach, danach sinkt der Faktor mit jeder Partie, bis die Einstufung sicher ist. Gesteuert wird das über die Unsicherheit σ: Sie sinkt mit jeder Partie und steigt in langen Pausen wieder. Wer ein Jahr nicht gespielt hat, startet mit Faktor 2.\n\nDie Mitspieler verlieren dadurch nicht mehr als sonst: Der Faktor gilt nur für die Partei, die noch unsicher eingestuft ist. Unter Eingespielten bleibt Elo eine exakte Nullsumme. Spielt jemand Neues mit, kann sich die Summe aller Ratings verschieben – ein starker Neuling kommt schnell nach oben, ohne den anderen zusätzliche Punkte wegzunehmen.\n\nIn Simulationen mit 400 Gruppen bewegte sich die Elo in den ersten fünf Partien im Schnitt 2,3-mal so stark, und die Vorhersagen wurden etwas besser: Wizard +0,26 %, Canasta +0,10 %, Combo +0,09 %. Ein fester Partien-Zähler und die volle Glicko-Formel schnitten schlechter ab. Abschalten lässt sich die Einspielphase in den Einstellungen.',
+      'Am Anfang weiß die App noch nichts über eine Person – jede Partie verrät deshalb viel. In der Einspielphase bewegt sich die Elo stärker, damit Neue schnell dort ankommen, wo sie hingehören: Die erste Partie zählt dreifach, danach sinkt der Faktor mit jeder Partie, bis die Einstufung sicher ist. Gesteuert wird das über die Unsicherheit σ: Sie sinkt mit jeder Partie und steigt in langen Pausen wieder. Wer ein Jahr nicht gespielt hat, startet mit Faktor 2.\n\nDie Mitspieler verlieren dadurch nicht mehr als sonst: Der Faktor gilt nur für die Partei, die noch unsicher eingestuft ist. Unter Eingespielten bleibt Elo eine exakte Nullsumme. Spielt jemand Neues mit, kann sich die Summe aller Ratings verschieben – ein starker Neuling kommt schnell nach oben, ohne den anderen zusätzliche Punkte wegzunehmen.\n\nIn Simulationen mit 300 Gruppen bewegte sich die Elo in den ersten fünf Partien gut doppelt so stark wie ohne Einspielphase, und die Vorhersagen wurden besser: Wizard +0,9 %, Combo +0,3 %, Canasta unverändert. Abschalten lässt sich die Einspielphase in den Einstellungen.',
     example:
-      'Neu im Wizard zu dritt, Gegner eingespielt: Partie 1 ×3,00, Partie 2 ×2,29, Partie 3 ×1,91, Partie 5 ×1,51, Partie 10 ×1,14, ab etwa Partie 15 ×1. Ein ganz neues Canasta-Team braucht länger (Partie 5 ×1,71, Partie 10 ×1,28, ab etwa Partie 20 ×1), weil eine Team-Partie weniger über die einzelne Person verrät. Nach einer Pause: 1 Monat ×1,08, 3 Monate ×1,25, 6 Monate ×1,50, 1 Jahr ×2,00.',
+      'Neu im Wizard zu dritt, Gegner eingespielt: Partie 1 ×3,00, Partie 2 ×2,27, Partie 3 ×1,89, Partie 5 ×1,48, Partie 10 ×1,10, ab etwa Partie 13 ×1. Ein ganz neues Canasta-Team braucht länger (Partie 5 ×1,68, Partie 10 ×1,25, ab etwa Partie 18 ×1), weil eine Team-Partie weniger über die einzelne Person verrät. Nach einer Pause: 1 Monat ×1,08, 3 Monate ×1,25, 6 Monate ×1,50, 1 Jahr ×2,00.',
     read: 'Der Faktor steht im Elo-Beleg als eigener Posten „Einspielphase ×…“ und vor der Partie im Elo-Einsatz. Große Sprünge in den ersten Partien sind gewollt: Sie zeigen keine Spielstärke-Explosion, sondern schnelles Einordnen.',
   },
   eloSources: {
     title: 'Woher deine Elo kommt',
     math: [
       String.raw`R_i - R_0 = \sum_{g} \Delta R_{i,g}`,
-      String.raw`\sum_{g} \Delta R_{i,g} = \sum_{g} \left( \text{Sieg} + \text{Abstand} + \text{Gegner} + \text{Partner} + \text{Anteil} + \text{Einspielphase} \right)_g`,
+      String.raw`\sum_{g} \Delta R_{i,g} = \sum_{g} \left( \text{Platz} + \text{Abstand} + \text{Gegner} + \text{Partner} + \text{Anteil} + \text{Einspielphase} \right)_g`,
     ],
     where: [
       [String.raw`R_i`, 'aktuelles Rating in der gewählten Wertung (Combo, Wizard oder Canasta)'],
       [String.raw`R_0`, 'Startwert (Standard 1500)'],
       [String.raw`g`, 'deine gewerteten Partien'],
-      [String.raw`\text{Sieg},\ \ldots`, 'Posten wie im Elo-Beleg einer Partie'],
+      [String.raw`\text{Platz},\ \ldots`, 'Posten wie im Elo-Beleg einer Partie'],
     ],
     words:
-      'Die Karte addiert die Elo-Belege aller deiner Partien. So siehst du, wovon dein Rating lebt: von vielen Siegen, von klaren Abständen, von starken Gegnern – oder ob dich knappe Siege und die Favoritenrolle Punkte kosten. Die Summe aller Posten ist genau dein heutiges Rating minus Startwert. Der Wert „Ø“ je Partie macht Personen mit unterschiedlich vielen Partien vergleichbar.',
-    example: 'Wizard-Elo: Sieg +94, Abstand −39, Gegner −13 → Σ +42: viele Siege, aber oft knapp und meist als Favorit.',
-    read: 'Ein stark negativer Abstand-Posten heißt: Du gewinnst oft knapp oder verlierst deutlich. Ein positiver Gegner-Posten heißt: Du spielst oft gegen Stärkere. Partner und Anteil erscheinen nur, wenn du Team-Canasta gespielt hast. Die Einspielphase zeigt, wie viel deine ersten Partien (und Partien nach langen Pausen) zusätzlich bewegt haben: positiv, wenn du dich schnell hochgespielt hast.',
+      'Die Karte addiert die Elo-Belege aller deiner Partien. So siehst du, wovon dein Rating lebt: von guten Plätzen, von klaren Abständen oder von starken Gegnern – und wie viel die Favoritenrolle kostet. Die Summe aller Posten ist genau dein heutiges Rating minus Startwert. Der Wert „Ø“ je Partie macht Personen mit unterschiedlich vielen Partien vergleichbar.',
+    example: 'Wizard-Elo: Platz +152, Abstand +31, Gegnerstärke −24 → Σ +159: oft vorn, meist recht klar und meist als Favorit.',
+    read: 'Platz und Abstand zeigen meist in dieselbe Richtung. Ist der Platz im Plus, der Abstand aber nahe null oder negativ, waren deine Siege eher knapp und deine Niederlagen eher deutlich. Ein positiver Posten bei der Gegnerstärke heißt: Du spielst oft gegen Stärkere. Partner und Anteil erscheinen nur, wenn du Team-Canasta gespielt hast. Die Einspielphase zeigt, wie viel deine ersten Partien (und Partien nach langen Pausen) zusätzlich bewegt haben: positiv, wenn du dich schnell hochgespielt hast.',
   },
   eloLive: {
     title: 'Elo, wenn jetzt Schluss wäre',
     math: [
-      String.raw`\Delta R_i^{\text{jetzt}} = \lambda_t \cdot K w \sum_{j} \left( \Phi\left( \frac{p_i - p_j}{\sigma_{\text{bisher}}} \right) - E_{ij} \right) \cdot m_i`,
+      String.raw`\Delta R_i^{\text{jetzt}} = \lambda_t \cdot K w \sum_{j} \left( S_{ij}^{\text{jetzt}} - E_{ij} \right) \cdot m_i`,
+      String.raw`S_{ij}^{\text{jetzt}} = 0{,}7 \cdot H_{ij} + 0{,}3 \cdot \Phi\left( \frac{p_i - p_j}{\sigma_{\text{bisher}}} \right)`,
       String.raw`\sigma_{\text{bisher}} = \sqrt{\sum_{r \le n} d_{k_r}^2} \ \ \text{(Wizard)}, \qquad \sigma_{\text{bisher}} = d_h \sqrt{n} \ \ \text{(Canasta)}`,
     ],
     where: [
+      [String.raw`H_{ij}`, 'Platz im Zwischenstand: 1 vor, ½ gleichauf, 0 hinter j'],
       [String.raw`p_i`, 'aktueller Zwischenstand von i'],
       [String.raw`n`, 'bisher gespielte Runden bzw. Hände'],
       [String.raw`\sigma_{\text{bisher}}`, 'Glücks-Streuung des Abstands nur der bisher gespielten Runden oder Hände'],
       [String.raw`E_{ij},\ w,\ m_i,\ \lambda_t`, 'wie im Elo-Beleg, mit den Ratings vor der Partie'],
     ],
     words:
-      'Während der Partie rechnet die App hoch, wie sich die Elo änderte, wenn jetzt Schluss wäre – genau so, wie eine vorzeitig beendete Partie gewertet würde. Früh in der Partie ist die Glücks-Streuung der bisherigen Runden klein, deshalb zählt ein Vorsprung dort viel. Mit jeder Runde wächst die Streuung, und derselbe Vorsprung zählt weniger.',
-    example: 'Wizard zu dritt, alle 1500 und eingespielt, nach 5 Runden 120 / 60 / 20 Punkte, σ_bisher ≈ 110 → +8,4 / −1,0 / −7,4. Derselbe Stand nach 15 Runden (σ ≈ 250) brächte nur +4,0 / −0,5 / −3,5. Für ganz neue Spieler wäre alles dreimal so groß.',
+      'Während der Partie rechnet die App hoch, wie sich die Elo änderte, wenn jetzt Schluss wäre – genau so, wie eine vorzeitig beendete Partie gewertet würde. Den Ausschlag gibt der Platz: Wer gerade allein führt, steht immer im Plus, wer allein hinten liegt, immer im Minus. Wechselt die Reihenfolge, springt der Wert.\n\nBeim Abstand zählt die Glücks-Streuung der bisherigen Runden. Früh in der Partie ist sie klein, deshalb zählt derselbe Vorsprung dort mehr als später.',
+    example: 'Wizard zu dritt, alle 1500 und eingespielt, nach 5 Runden 120 / 60 / 20 Punkte, σ_bisher ≈ 60 → +30,0 / −0,9 / −29,1. Derselbe Stand nach 15 Runden (σ ≈ 160) brächte +26,0 / −0,5 / −25,6. Für ganz neue Spieler wäre alles dreimal so groß.',
     read: 'Die Hochrechnung ist keine Prognose für das Ende – dafür gibt es die Siegchance. Gewertet wird erst, wenn die Partie abgeschlossen ist.',
   },
   eloMatchup: {
     title: 'Matchup: Siegchance & „wirklich stärker“',
     math: [
-      String.raw`P(i \text{ vor } j) = \frac{1}{1 + 10^{-g(\sigma_{ij})\,(R_i - R_j)/400}}`,
+      String.raw`P(i \text{ vor } j) = \frac{1}{1 + 10^{-g(\sigma_{ij})\,(R_i - R_j)/1200}}`,
       String.raw`\sigma_{ij} = \sqrt{\sigma_i^2 + \sigma_j^2}`,
       String.raw`P(i \text{ stärker als } j) = \Phi\left( \frac{R_i - R_j}{\sigma_{ij}} \right)`,
     ],
@@ -295,26 +299,26 @@ export const EXTRA_FORMULAS = {
       [String.raw`\Phi`, 'Standardnormalverteilung'],
     ],
     words:
-      'Die Matrix zeigt für jedes Paar die Chance, dass die Person der Zeile in einer Partie vor der Person der Spalte landet – die Glicko-Erwartung aus beiden Ratings, gedämpft durch die Unsicherheit beider.\n\nDie zweite Zahl im Tooltip beantwortet eine andere Frage: Wie sicher ist es, dass die Zeilen-Person wirklich stärker ist? Dafür wird die Rating-Differenz durch die gemeinsame Unsicherheit geteilt. Ein Paar kann nur 63 % Siegchance haben und trotzdem zu 76 % „wirklich stärker“ sein – eine einzelne Partie ist viel zufälliger als die Spielstärke dahinter.',
-    example: 'R_i = 1600, R_j = 1500, beide σ = 100: σ_ij = 141,4, g = 0,912 → P(i vor j) = 62,8 % (klassisches Elo: 64,0 %). P(i stärker) = Φ(100 / 141,4) = 76,0 %.',
+      'Die Matrix zeigt für jedes Paar die Chance, dass die Person der Zeile in einer Partie vor der Person der Spalte landet – die Glicko-Erwartung aus beiden Ratings, gedämpft durch die Unsicherheit beider.\n\nDie zweite Zahl im Tooltip beantwortet eine andere Frage: Wie sicher ist es, dass die Zeilen-Person wirklich stärker ist? Dafür wird die Rating-Differenz durch die gemeinsame Unsicherheit geteilt. Jemand kann nur 59 % Siegchance haben und trotzdem zu 79 % „wirklich stärker“ sein – eine einzelne Partie ist viel zufälliger als die Spielstärke dahinter.',
+    example: 'R_i = 1700, R_j = 1500, beide σ = 175: σ_ij = 247,5, g = 0,967 → P(i vor j) = 59,2 %. P(i stärker) = Φ(200 / 247,5) = 79,0 %.',
     read: 'Werte zwischen 45 und 55 % sind praktisch ein Münzwurf. Die Matrix nutzt die gewählte Wertung (Wizard, Canasta oder Combo).',
   },
   eloWinChance: {
     title: 'Siegchance vor der Partie',
     math: [
-      String.raw`P(t \text{ gewinnt}) = \frac{10^{a R_t/400}}{\sum_{u} 10^{a R_u/400}}`,
+      String.raw`P(t \text{ gewinnt}) = \frac{10^{a R_t/1200}}{\sum_{u} 10^{a R_u/1200}}`,
       String.raw`a = g\left( \sqrt{2}\,\bar{\sigma} \right), \quad \bar{\sigma} = \sqrt{\tfrac{1}{T}\sum_t \sigma_t^2}`,
     ],
     where: [
-      [String.raw`R_t`, 'Elo 3.0 der Partei (Team: Ø), je nach Spiel Wizard- oder Canasta-Elo'],
+      [String.raw`R_t`, 'Elo der Partei (Team: Ø), je nach Spiel Wizard- oder Canasta-Elo'],
       [String.raw`\bar{\sigma}`, 'mittlere Unsicherheit am Tisch'],
-      [String.raw`a`, 'Dämpfung durch Unsicherheit (bei sicheren Ratings ≈ 0,95)'],
+      [String.raw`a`, 'Dämpfung durch Unsicherheit (bei sicheren Ratings ≈ 0,98)'],
       [String.raw`T`, 'Anzahl Parteien'],
     ],
     words:
-      'Vor dem Start schätzt die App, wer die Partie gewinnt. Grundlage ist das Luce-Modell (Plackett-Luce): Jede Partei bekommt ein Gewicht 10^(a·R/400); ihre Siegchance ist ihr Anteil an der Summe aller Gewichte. Für zwei Parteien ist das genau die Elo-Erwartung. Unsichere Ratings (neue Spieler, lange Pausen) ziehen alle Chancen Richtung Gleichverteilung.\n\nDie Prognose dient der Spannung, nicht der Wette: In Kartenspielen entscheidet das Blatt oft mehr als das Rating.',
-    example: 'Vier Spieler mit 1600 / 1550 / 1500 / 1450, alle σ = 100: a = g(141,4) = 0,912 → Gewichte 1 : 0,77 : 0,59 : 0,46 → Siegchancen 35,5 % / 27,3 % / 21,0 % / 16,2 %.',
-    read: 'Ohne Elo-Geschichte (alle 1500) sind alle Chancen gleich. 35 % Favoritenrolle in einer Viererrunde ist schon deutlich – Zufall wären 25 %.',
+      'Vor dem Start schätzt die App, wer die Partie gewinnt. Grundlage ist das Luce-Modell (Plackett-Luce): Jede Partei bekommt ein Gewicht 10^(a·R/1200); ihre Siegchance ist ihr Anteil an der Summe aller Gewichte. 1200 Punkte Vorsprung bedeuten also eine Chance von 10 : 1, 200 Punkte rund 59 : 41. Unsichere Ratings (neue Spieler, lange Pausen) ziehen alle Chancen Richtung Gleichverteilung.\n\nDie Prognose dient der Spannung, nicht der Wette: In Kartenspielen entscheidet das Blatt oft mehr als das Rating.',
+    example: 'Vier Spieler mit 1700 / 1600 / 1500 / 1400, alle σ = 175: a = g(247,5) = 0,967 → Gewichte 1 : 0,83 : 0,69 : 0,57 → Siegchancen 32,3 % / 26,8 % / 22,3 % / 18,5 %.',
+    read: 'Ohne Elo-Geschichte (alle 1500) sind alle Chancen gleich. 32 % in einer Viererrunde sind schon eine deutliche Favoritenrolle – Zufall wären 25 %.',
   },
   surprise: {
     title: 'Erwartungs-Übertreffer',
@@ -498,7 +502,7 @@ export const EXTRA_FORMULAS = {
     ],
     words:
       'Der Phasen-Score sagt auf einer Skala von 0 bis 100, wie gut du in einer Phase gegen den Tisch abschneidest: 50 ist gleichauf, darüber warst du besser. Wie beim Elo zählt nicht nur, ob du vorne lagst, sondern auch, wie deutlich – gemessen an der üblichen Glücks-Streuung. Dadurch lassen sich die drei Phasen direkt miteinander vergleichen.\n\nDie Phase mit dem höchsten Score bestimmt den Spielertyp: Frühstarter, Midgame-Typ oder Finisher. Liegen alle drei eng beieinander, giltst du als konstant. Ein „eher“ steht davor, solange der Abstand auch durch Zufall entstehen könnte.',
-    example: 'Lategame zu dritt: Du holst 210 Punkte, die anderen 90 und −30, die übliche Streuung beträgt 493. Φ(120/493) = 0,60 und Φ(240/493) = 0,69 → Phasen-Score 64.',
+    example: 'Lategame zu dritt: Du holst 210 Punkte, die anderen 90 und −30, die übliche Streuung beträgt 170. Φ(120/170) = 0,76 und Φ(240/170) = 0,92 → Phasen-Score 84.',
     read: 'Die Zufallsspanne ist am Anfang groß: zu dritt rund ±31 Punkte nach 5 Partien, ±22 nach 10 und ±15 nach 20. Ein klarer Spielertyp braucht deshalb Geduld.',
   },
   special: {

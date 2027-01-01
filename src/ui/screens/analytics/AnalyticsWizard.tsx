@@ -334,7 +334,7 @@ export function AnalyticsWizard(p: SectionProps) {
     },
     { key: 'mae', label: 'MAE', info: 'mae', best: 'low', sort: (r) => r.mae, render: (r) => fmtNum(r.mae, 2) },
     ...(anyBlind
-      ? [{ key: 'blind', label: 'Stirn-Runde', info: 'hitRate' as const, sort: (r: WizardPlayerStats) => r.blind.rate, render: (r: WizardPlayerStats) => <RateCell s={r.blind} /> }]
+      ? [{ key: 'blind', label: 'Stirnrunde', info: 'hitRate' as const, sort: (r: WizardPlayerStats) => r.blind.rate, render: (r: WizardPlayerStats) => <RateCell s={r.blind} /> }]
       : []),
   ];
 
@@ -491,7 +491,7 @@ export function AnalyticsWizard(p: SectionProps) {
         <PhaseCard className="md:col-span-2 xl:col-span-3" phases={wa.phases} ids={rows.map((r) => r.playerId)} players={p.players} />
 
         {/* 2. Elo-Verlauf */}
-        <Card className="md:col-span-2 xl:col-span-3" jump="Elo" title="Wizard-Elo 3.1 – Verlauf" info="elo" n={p.prep.wizard.length} subtitle="Alle abgeschlossenen Wizard-Partien chronologisch · Vorsprung zählt · filterunabhängig">
+        <Card className="md:col-span-2 xl:col-span-3" jump="Elo" title="Wizard-Elo 4.0 – Verlauf" info="elo" n={p.prep.wizard.length} subtitle="Alle abgeschlossenen Wizard-Partien chronologisch · Vorsprung zählt · filterunabhängig">
           {p.prep.wizard.length >= 1 ? (
             <LineChart
               series={eloSeries}

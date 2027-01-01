@@ -87,7 +87,7 @@ export function NewGame({ type, back: startBack }: { type: 'wizard' | 'canasta';
   // Wizard
   const [customRounds, setCustomRounds] = useState<number | null>(null);
   const [noEven, setNoEven] = useState(true);
-  const [blind, setBlind] = useState(false);
+  const [blind, setBlind] = useState(true);
   const [trump, setTrump] = useState(false);
   /** Erster Geber als Person (nicht als Sitz), damit Umsortieren und Hinzufügen die Wahl nicht verschieben */
   const [dealerId, setDealerId] = useState<string | null>(null);
@@ -314,7 +314,7 @@ export function NewGame({ type, back: startBack }: { type: 'wizard' | 'canasta';
                 title="Elo-Prognose"
                 info="eloWinChance"
                 n={n}
-                subtitle={`Siegchance und Elo-Einsatz laut ${isW ? 'Wizard' : 'Canasta'}-Elo 3.1 – vor dem ersten ${isW ? 'Stich' : 'Ausspielen'}`}
+                subtitle={`Siegchance und Elo-Einsatz laut ${isW ? 'Wizard' : 'Canasta'}-Elo 4.0 – vor dem ersten ${isW ? 'Stich' : 'Ausspielen'}`}
               >
                 <PreGameForecast items={forecast} ariaLabel="Siegchancen vor der Partie" />
                 {fSides && <EloStakesPanel game={isW ? 'wizard' : 'canasta'} sides={fSides} setup={stakeSetup} labels={forecast.map((f) => f.label)} />}
@@ -340,7 +340,7 @@ export function NewGame({ type, back: startBack }: { type: 'wizard' | 'canasta';
                   </div>
                   {customRounds !== null && <Stepper label="Anzahl Runden" value={rounds} min={1} max={stdRounds} onChange={setCustomRounds} />}
                   <Toggle checked={noEven} onChange={setNoEven} label="Stiche dürfen nicht aufgehen" hint="Sperrt die Geber-Ansage k − Σ bisherige Ansagen · Runde 1 ist frei" />
-                  <Toggle checked={blind} onChange={setBlind} label="Runde 1 verdeckt (Stirn-Runde)" hint="Wird separat ausgewertet" />
+                  <Toggle checked={blind} onChange={setBlind} label="Runde 1 verdeckt (Stirnrunde)" hint="Karte an der Stirn: Alle sehen sie, nur du nicht" />
                   {!back && <Toggle checked={trump} onChange={setTrump} label="Trumpf tracken" hint="1-Tap pro Runde: Rot, Gelb, Grün, Blau, Kein Trumpf" />}
                 </div>
               </Card>

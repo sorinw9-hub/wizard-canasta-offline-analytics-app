@@ -81,17 +81,17 @@ describe('Elo-Verläufe beginnen beim Startwert', () => {
 describe('Elo-Ligen', () => {
   it('Grenzen rund um den Startwert, gerundet wie angezeigt', () => {
     const at = (e: number) => leagueOf(e).id;
-    expect([1429, 1430, 1479, 1480, 1500, 1529, 1530, 1579, 1580, 1639, 1640].map(at)).toEqual(['bronze', 'silber', 'silber', 'gold', 'gold', 'gold', 'platin', 'platin', 'diamant', 'diamant', 'legende']);
-    expect(at(1529.5)).toBe('platin');
-    expect(at(1529.4)).toBe('gold');
+    expect([1299, 1300, 1449, 1450, 1500, 1599, 1600, 1749, 1750, 1899, 1900].map(at)).toEqual(['bronze', 'silber', 'silber', 'gold', 'gold', 'gold', 'platin', 'platin', 'diamant', 'diamant', 'legende']);
+    expect(at(1599.5)).toBe('platin');
+    expect(at(1599.4)).toBe('gold');
     expect(leagueOf(1000, 1000).id).toBe('gold');
   });
   it('Fortschritt bis zur nächsten Liga, immer zwischen 0 und 1', () => {
-    expect(leagueProgress(1565)).toMatchObject({ missing: 15, share: 0.7 });
-    expect(leagueProgress(1565).next?.id).toBe('diamant');
-    expect(leagueProgress(1700)).toMatchObject({ next: null, missing: 0, share: 1 });
-    expect(leagueProgress(1200)).toMatchObject({ missing: 230, share: 0 });
-    for (let e = 1200; e < 1800; e += 7) {
+    expect(leagueProgress(1705)).toMatchObject({ missing: 45, share: 0.7 });
+    expect(leagueProgress(1705).next?.id).toBe('diamant');
+    expect(leagueProgress(2060)).toMatchObject({ next: null, missing: 0, share: 1 });
+    expect(leagueProgress(1000)).toMatchObject({ missing: 300, share: 0 });
+    for (let e = 1000; e < 2100; e += 7) {
       const p = leagueProgress(e);
       expect(p.share >= 0 && p.share <= 1 && Number.isFinite(p.missing)).toBe(true);
       expect(LEAGUES.indexOf(p.league)).toBe(leagueTier(e));

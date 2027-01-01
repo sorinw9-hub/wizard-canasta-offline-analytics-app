@@ -249,7 +249,7 @@ export function PreGameForecast({ items, ariaLabel }: { items: ForecastItem[]; a
         </div>
       ))}
       <p className="text-xs text-dim">
-        Gestrichelt: reiner Zufall ({fmtPct(fair * 100, 0)}). Elo 3.1 inkl. Unsicherheit – Glück entscheidet trotzdem oft.
+        Gestrichelt: reiner Zufall ({fmtPct(fair * 100, 0)}). Elo 4.0 inkl. Unsicherheit – Glück entscheidet trotzdem oft.
       </p>
     </div>
   );

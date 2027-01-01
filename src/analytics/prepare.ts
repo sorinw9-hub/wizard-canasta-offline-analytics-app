@@ -1,19 +1,16 @@
 import type { CanastaGame, DataSnapshot, Game, GameSession, Player, WizardGame } from '../domain/types';
 import { deriveCanasta, type CanastaDerived } from '../engine/canasta';
-import { computeClassicElo, computeRatings, eloParams, type ClassicEloResult, type EloInput, type EloParams, type EloResult } from '../engine/elo';
+import { CLASSIC_K, computeClassicElo, computeRatings, eloParams, type ClassicEloResult, type EloInput, type EloParams, type EloResult } from '../engine/elo';
 import { cardsInRound, deriveWizard, type WizardDerived } from '../engine/wizard';
 import {
   buildCanastaDiffSd,
-  buildCanastaPaceModel,
   buildWizardDiffModel,
-  buildWizardVarModel,
+  canastaHandsTo5000,
   canastaPairLuck,
   wizardPairLuck,
   wpaFromSeries,
-  type CanastaPaceModel,
   type SqAcc,
   type WizardDiffModel,
-  type WizardVarModel,
 } from '../engine/wpa';
 import { buildWizardWpModel, wizardLiveWinProb, wizardWinProbSeries, type WizardObs, type WizardWpModel } from '../engine/wpWizard';
 import { buildCanastaWpModel, canastaWinProbSeries, type CanastaWpModel } from '../engine/wpCanasta';
@@ -64,18 +61,17 @@ export interface Prepared {
   sessions: Map<string, GameSession>;
   wizard: WizEntry[];
   canasta: CanEntry[];
-  /** Elo 3.0 (mit Unsicherheit) je Spiel */
+  /** Elo 4.0 (mit Unsicherheit) je Spiel */
   eloWizard: EloResult;
   eloCanasta: EloResult;
   /** Combo-Elo: eine gemeinsame Wertung über alle Partien beider Spiele */
   eloCombo: EloResult;
-  /** Klassisches Elo mit fester Lernrate K – Vergleichsbasis für die Prognosegüte */
+  /** Klassisches Elo mit fester Lernrate K = 32 – Vergleichsbasis für die Prognosegüte */
   eloClassic: { wizard: ClassicEloResult; canasta: ClassicEloResult; combo: ClassicEloResult };
   eloParams: EloParams;
-  /** Streuungsmodelle (Rundenpunkte bzw. Handpunkte je Partei) */
-  wizModel: WizardVarModel;
-  canModel: CanastaPaceModel;
-  /** Elo 3.0: Glücks-Streuung des Vorsprungs zweier Parteien – Wizard je k, Canasta je Hand */
+  /** Erwartete Canasta-Hände bis 5000 (für typische Partien vor dem Start) */
+  canHandsTo5000: number;
+  /** Glücks-Streuung des Vorsprungs zweier Parteien – Wizard je k, Canasta je Hand */
   wizDiff: WizardDiffModel;
   canDiffSd: number;
   /** σ_Paar einer Partie (Glücks-Streuung des Vorsprungs, Punkte) */
@@ -106,16 +102,12 @@ export function prepare(snap: Pick<DataSnapshot, 'players' | 'sessions' | 'games
     else canasta.push({ g, d: derivedCanasta(g), t: gameTime(g) });
   }
 
-  // Varianzmodell Wizard: Rundenpunkte je k aus allen abgeschlossenen Runden aller Partien
-  const byK = new Map<number, number[]>();
+  // Glücks-Streuung Wizard: Punkteabstände je k aus allen abgeschlossenen Runden aller Partien
   const diffK = new Map<number, SqAcc>();
   for (const g of snap.games) {
     if (g.type !== 'wizard' || g.rounds.length === 0) continue;
     const d = derivedWizard(g);
     for (const rd of d.rounds) {
-      const arr = byK.get(rd.k) ?? [];
-      for (const p of rd.points) arr.push(p);
-      byK.set(rd.k, arr);
       const acc = diffK.get(rd.k) ?? { sum: 0, n: 0 };
       for (let i = 0; i < rd.points.length; i++)
         for (let j = i + 1; j < rd.points.length; j++) {
@@ -126,23 +118,19 @@ export function prepare(snap: Pick<DataSnapshot, 'players' | 'sessions' | 'games
     }
   }
   const wizDiff = buildWizardDiffModel(diffK);
-  const wizModel = buildWizardVarModel(byK);
 
-  const handPts: number[] = [];
-  const handsPerGame: number[] = [];
+  const handsTo5000: number[] = [];
   const canDiff: SqAcc = { sum: 0, n: 0 };
   for (const e of canasta) {
     for (const h of e.d.hands) {
-      for (const s of h.scores) handPts.push(s);
       for (let i = 0; i < h.scores.length; i++)
         for (let j = i + 1; j < h.scores.length; j++) {
           canDiff.sum += (h.scores[i]! - h.scores[j]!) ** 2;
           canDiff.n += 1;
         }
     }
-    if (e.d.targetReached) handsPerGame.push(e.d.hands.length);
+    if (e.d.targetReached && e.g.config.target) handsTo5000.push((e.d.hands.length * 5000) / e.g.config.target);
   }
-  const canModel = buildCanastaPaceModel(handPts, handsPerGame);
   const canDiffSd = buildCanastaDiffSd(canDiff);
 
   // Siegwahrscheinlichkeit 2.0 – gelernt aus allen gespielten Runden bzw. Händen (auch laufender Partien)
@@ -168,7 +156,7 @@ export function prepare(snap: Pick<DataSnapshot, 'players' | 'sessions' | 'games
 
   const K = snap.settings.eloK;
   const start = snap.settings.eloStart;
-  // Elo 3.0: Glücks-Streuung σ_Paar des Vorsprungs je Partie – Wizard: √(Σ_Runden E[Δ²]_k), Canasta: σ_Hand,Paar · √Hände
+  // Glücks-Streuung σ_Paar des Vorsprungs je Partie – Wizard: √(Σ_Runden E[Δ²]_k), Canasta: σ_Hand,Paar · √Hände
   const pairLuckWizard = (d: WizardDerived) => wizardPairLuck(wizDiff, d.rounds.map((rd) => rd.k));
   const pairLuckCanasta = (d: CanastaDerived) => canastaPairLuck(canDiffSd, d.hands.length);
   const wizInputs: EloInput[] = wizard.map((e) => ({ gameId: e.g.id, t: e.t, sides: e.g.seats.map((p) => [p]), sideScores: e.d.totals, pairLuck: pairLuckWizard(e.d) }));
@@ -191,13 +179,12 @@ export function prepare(snap: Pick<DataSnapshot, 'players' | 'sessions' | 'games
     eloCanasta: computeRatings(canInputs, params),
     eloCombo: computeRatings(comboInputs, params),
     eloClassic: {
-      wizard: computeClassicElo(wizInputs, K, start),
-      canasta: computeClassicElo(canInputs, K, start),
-      combo: computeClassicElo(comboInputs, K, start),
+      wizard: computeClassicElo(wizInputs, CLASSIC_K, start),
+      canasta: computeClassicElo(canInputs, CLASSIC_K, start),
+      combo: computeClassicElo(comboInputs, CLASSIC_K, start),
     },
     eloParams: params,
-    wizModel,
-    canModel,
+    canHandsTo5000: canastaHandsTo5000(handsTo5000),
     wizDiff,
     canDiffSd,
     pairLuckWizard,

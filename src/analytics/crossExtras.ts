@@ -214,7 +214,7 @@ export interface ForecastScore {
   accuracy: number;
   /** Brier-Score des klassischen Elo (1/½/0, ohne σ) auf denselben Paaren */
   classicBrier: number;
-  /** Verbesserung von Elo 3.0 ggü. klassischem Elo in % des Brier-Scores (> 0: Elo 3.0 besser) */
+  /** Verbesserung von Elo 4.0 ggü. klassischem Elo in % des Brier-Scores (> 0: Elo 4.0 besser) */
   gain: number;
   /** Partien (Cluster) hinter den Paaren */
   games: number;
@@ -329,7 +329,7 @@ class ForecastAcc {
 }
 
 /**
- * Bewertet die Vor-Spiel-Ratings als Prognose: für jedes Gegnerpaar P(t vor u) aus Elo 3.0 (Rating + σ VOR der Partie),
+ * Bewertet die Vor-Spiel-Ratings als Prognose: für jedes Gegnerpaar P(t vor u) aus Elo 4.0 (Rating + σ VOR der Partie),
  * S ∈ {1, ½, 0} aus dem Ergebnis. Canasta: Partei-Rating = Ø der Mitglieder, Partei-σ = √(Ø σ²).
  * Parallel wird das klassische Elo (feste Lernrate, ohne σ) auf denselben Paaren bewertet.
  */

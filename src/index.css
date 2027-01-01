@@ -1314,6 +1314,7 @@
   .cover-stage { --s: max(100cqw / 420, 100cqh / 240); position: absolute; right: 0; top: 50%; width: calc(420 * var(--s)); height: calc(240 * var(--s)); transform: translateY(-50%); }
   /* Als Hintergrund: Die Mitte der Ringe liegt --fx vom rechten Rand, sie wachsen auf breiten Flächen nicht mit */
   .cover-band .cover-stage { --s: max(min(100cqw / 420, 1.5px), 100cqh / 240); }
+  .cover-band.cover-wizard .cover-stage { --s: max(min(100cqw / 420, 1.26px), 100cqh / 240); }
   .cover-bare .cover-stage { --s: max(min(100cqw / 420, 1.6px), 100cqh / 240); right: calc(var(--fx, 96px) - 114 * var(--s)); }
   /* Links steht Text: auf schmalen Flächen bleiben die äußeren Zeichen weg */
   @container (max-width: 640px) { .cover-bare .twinkle[data-far] { display: none; } }
@@ -1331,6 +1332,9 @@
   @keyframes cover-glow { from { transform: scale(0.94); opacity: 0.8; } to { transform: scale(1.1); opacity: 1; } }
   .cover-shade { position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in oklab, var(--shade) 78%, transparent), transparent 62%); }
   .cover-wizard { --shade: #140c3d; }
+  /* Der Fächer reicht weit nach links und soll nicht im Schatten liegen; auf schmalen Kacheln steht dort auch kein Text */
+  .cover-wizard .cover-shade { background: linear-gradient(90deg, color-mix(in oklab, var(--shade) 78%, transparent), transparent 48%); }
+  @container (max-width: 399px) { .cover-art .cover-wizard .cover-shade { opacity: 0.35; } }
   .cover-canasta { --shade: #032530; }
   .cover-cross { --shade: #100d38; }
   /* Lichtschein in der Farbe der siegreichen Person */
@@ -1355,21 +1359,25 @@
     inset: 0;
     overflow: hidden;
     border-radius: calc(10 * var(--s));
-    background: linear-gradient(155deg, #fffdf8, #f6f0e2 60%, #e4dac4);
+    background: linear-gradient(155deg, #fffdf8, #f6f0e2 60%, #e4dac4) 0 0 / 100% 100%;
     box-shadow: calc(-4 * var(--s)) calc(3 * var(--s)) calc(9 * var(--s)) rgb(8 4 26 / 0.42), inset 0 0 0 1px rgb(255 255 255 / 0.8);
     isolation: isolate;
     animation: riffle 8s ease-in-out calc(2.4s + var(--k) * 95ms) infinite;
   }
-  .fan-card[data-dark] { background: radial-gradient(90% 60% at 50% 40%, #3a2486, #1b1140 70%, #110a2c); box-shadow: calc(-4 * var(--s)) calc(3 * var(--s)) calc(9 * var(--s)) rgb(8 4 26 / 0.5), inset 0 0 0 1px rgb(247 207 98 / 0.35); }
   /* Alle paar Sekunden läuft eine Welle durch das Blatt */
   @keyframes riffle { 0%, 13%, 100% { transform: none; } 5.500% { transform: translateY(-6.5%); } }
   .cover-canasta .fan { --fan: 8.5deg; }
+  .cover-wizard .fan { --fan: 10.5deg; }
   @media (hover: hover) {
     .cover-host:hover .fan { --fan: 14deg; }
     .cover-host:hover .cover-canasta .fan { --fan: 10.5deg; }
+    .cover-host:hover .cover-wizard .fan { --fan: 11.8deg; }
+    .cover-host:hover .stage-art .cover-wizard .fan { --fan: 9.4deg; }
   }
   .cover-host:active .fan { --fan: 15deg; }
   .cover-host:active .cover-canasta .fan { --fan: 11.5deg; }
+  .cover-host:active .cover-wizard .fan { --fan: 12.2deg; }
+  .cover-host:active .stage-art .cover-wizard .fan { --fan: 9.8deg; }
   .cover-fan { position: absolute; inset: 0; transition: transform 700ms var(--ease-soft), opacity 420ms ease 120ms; }
   .cover[data-cards] .cover-fan { transform: translateY(70%); opacity: 0; }
   .cover[data-cards] .fan { --fan: 2deg; }
@@ -1377,9 +1385,17 @@
   /* Neben dem Titel rückt der Fächer nach rechts, damit nichts unter der Schrift liegt */
   .stage-art .cover-fan { transform: translateX(calc(24 * var(--s))); }
   .stage-art .cover-canasta .cover-fan { transform: translateX(calc(52 * var(--s))); }
+  /* Wizard: Die oberste Karte ist der Zauberer, sein Gesicht bleibt ganz im Bild */
+  .cover-wizard .cover-fan,
+  .cover-art .cover-wizard .cover-fan { transform: translate(calc(-20 * var(--s)), calc(-20 * var(--s))); }
+  .stage-art .cover-wizard .cover-fan { transform: translate(calc(10 * var(--s)), calc(-12 * var(--s))); }
+  .stage-art .cover-wizard .fan { --fan: 8.4deg; }
+  .cover-band.cover-wizard:not([data-cards]) .cover-fan { transform: translateX(calc(-4 * var(--s))); }
+  @container (min-width: 560px) { .cover-band.cover-wizard:not([data-cards]) .cover-fan { transform: translate(calc(-4 * var(--s)), calc(-21 * var(--s))); } }
   @container (min-width: 400px) {
     .cover-art .cover-fan { transform: translateX(calc(26 * var(--s))); }
     .cover-art .cover-canasta .cover-fan { transform: translateX(calc(34 * var(--s))); }
+    .cover-art .cover-wizard .cover-fan { transform: translate(calc(4 * var(--s)), calc(-10 * var(--s))); }
   }
   .twinkle { position: absolute; translate: -50% -50%; animation: twinkle 3400ms ease-in-out calc(600ms + var(--k) * 520ms) infinite both; }
   @keyframes twinkle { 0%, 100% { opacity: 0.9; transform: none; } 50% { opacity: 0.2; transform: scale(0.72) rotate(18deg); } }

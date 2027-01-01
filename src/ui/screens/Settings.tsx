@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DataSnapshot, GameSession, ThemeId } from '../../domain/types';
-import { SCHEMA_VERSION, themeOf, THEMES } from '../../domain/types';
+import { ELO_K } from '../../domain/settings';
+import { DEFAULT_SETTINGS, SCHEMA_VERSION, themeOf, THEMES } from '../../domain/types';
 import { buildBackup, exportCsv, parseBackup } from '../../engine/io';
 import { count, seasonName, sessionLine } from '../../analytics/format';
 import { runCases, type TestResult } from '../../selftest/assert';
 import { runFuzz, type FuzzReport } from '../../selftest/fuzz';
 import { UNIT_TESTS } from '../../selftest/unit';
-import { getState, importSnapshot, markExported, setDemo, updateSettings, useStore, wipeAll } from '../../store/store';
+import { getState, importSnapshot, markExported, setDemo, setStirnrunde, updateSettings, useStore, wipeAll } from '../../store/store';
 import { Content, Page } from '../components/layout';
 import { SessionSheet } from '../components/SessionSheet';
 import { Badge, Button, Card, cx, fmtDateTime, fmtNum, Segmented, Sheet, Stepper, toast, Toggle, InfoTip } from '../components/ui';
@@ -167,6 +168,7 @@ export function Settings() {
   const [wipe, setWipe] = useState(false);
   const [sessionEdit, setSessionEdit] = useState<GameSession | null>(null);
   const demoGames = games.filter((g) => g.isDemo).length;
+  const openFirst = games.filter((g) => g.type === 'wizard' && !g.isDemo && !g.config.blindFirstRound).map((g) => g.id);
   const artifact = inArtifact();
 
   const exportJson = async () => {
@@ -264,12 +266,29 @@ export function Settings() {
           </Card>
 
           <Card title="Bedienung & Rechenmodell">
+            {openFirst.length > 0 && (
+              <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+                <p className="min-w-0 flex-1 basis-48 text-sm">
+                  Runde 1 offen gespielt
+                  <span className="mt-0.5 block text-xs text-dim">{count(openFirst.length, 'Wizard-Partie ist', 'Wizard-Partien sind')} ohne Stirnrunde gespeichert</span>
+                </p>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setStirnrunde(openFirst, true);
+                    toast(`${count(openFirst.length, 'Partie', 'Partien')} auf Stirnrunde umgestellt`, 'pos');
+                  }}
+                >
+                  Auf Stirnrunde umstellen
+                </Button>
+              </div>
+            )}
             <Toggle checked={settings.wakeLock} onChange={(v) => updateSettings({ wakeLock: v })} label="Display im Live-Spiel anlassen" hint="Der Bildschirm geht während einer Partie nicht aus" />
             <Toggle checked={settings.haptics} onChange={(v) => updateSettings({ haptics: v })} label="Haptisches Feedback" hint="Kurzes Vibrieren beim Tippen, wenn das Gerät es kann" />
             <div className="mt-2 flex flex-col gap-2">
-              <Stepper label="Elo-Lernrate K" value={settings.eloK} min={8} max={64} step={4} onChange={(v) => updateSettings({ eloK: v })} />
+              <Stepper label="Elo-Lernrate K" value={settings.eloK} min={ELO_K.min} max={ELO_K.max} step={ELO_K.step} onChange={(v) => updateSettings({ eloK: v })} />
               <p className="-mt-1 flex items-center gap-1 text-xs text-dim">
-                Gilt für Wizard-, Canasta- und Combo-Elo 3.1. Standard 32 – kleiner = ruhiger, größer = reagiert schneller. <InfoTip k="elo" />
+                Gilt für Wizard-, Canasta- und Combo-Elo 4.0. Standard {DEFAULT_SETTINGS.eloK} – kleiner = ruhiger, größer = bewegt sich stärker. <InfoTip k="elo" />
               </p>
               <Toggle
                 checked={settings.eloBoost !== false}

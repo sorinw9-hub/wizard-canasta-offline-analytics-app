@@ -13,6 +13,7 @@
  * – Spieler- und Spielabend-Listen werden vor jedem Schreiben mit dem gespeicherten Stand zusammengeführt.
  * – Fällt die Verbindung aus, bleiben Eingaben in der Warteschlange und werden automatisch nachgespeichert.
  */
+import { readSettings } from '../domain/settings';
 import { DEFAULT_SETTINGS, type DataSnapshot, type Game, type GameSession, type Player, type Settings } from '../domain/types';
 import type { Persistence } from './db';
 import { errorCode, probeCapability, within } from './runtime';
@@ -194,7 +195,7 @@ export class CloudPersistence implements Persistence {
       this.base.set(d.id, canon(body));
       if (d.id === 'players' && Array.isArray(body.items)) for (const p of body.items as Player[]) this.players.set(p.id, p);
       else if (d.id === 'sessions' && Array.isArray(body.items)) for (const s of body.items as GameSession[]) this.sessions.set(s.id, s);
-      else if (d.id === 'settings' && body.value && typeof body.value === 'object') settings = { ...DEFAULT_SETTINGS, ...(body.value as Partial<Settings>) };
+      else if (d.id === 'settings' && body.value && typeof body.value === 'object') settings = readSettings(body.value);
       else if (d.id.startsWith('g_') && body.game && typeof body.game === 'object') {
         games.push(body.game as Game);
         this.gameIds.set(d.id, (body.game as Game).id);
@@ -323,7 +324,7 @@ export class CloudPersistence implements Persistence {
     } else if (key === 'sessions' && Array.isArray(body.items)) {
       this.sessions = new Map((body.items as GameSession[]).map((x) => [x.id, x]));
       change.sessions = [...this.sessions.values()];
-    } else if (key === 'settings' && body.value && typeof body.value === 'object') change.settings = { ...DEFAULT_SETTINGS, ...(body.value as Partial<Settings>) };
+    } else if (key === 'settings' && body.value && typeof body.value === 'object') change.settings = readSettings(body.value);
     else if (key.startsWith('g_') && body.game && typeof body.game === 'object') {
       const g = body.game as Game;
       this.gameIds.set(key, g.id);

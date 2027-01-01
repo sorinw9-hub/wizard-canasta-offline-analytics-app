@@ -133,42 +133,54 @@
   bis 8 Spieler; Gleichstand fair geteilt). Live: bekannte Ansagen der laufenden Runde → Treffer nur `20 + 10b`,
   Trefferquote mit Ansage-Abschlag, Fehlschlag `≥ round(|b − k/n| − 1,5·sd)` und `≤ max(b, k − b)`.
   `p ≥ R` → deterministisch. `WPA_i(r) = WP_i(r) − WP_i(r−1)`.
-* **Glücks-Streuung für Elo 3.0 (Paar-Differenzen):** Wizard `d_k² = Ø (x_i − x_j)²` über alle Spielerpaare
-  aller Runden mit k Karten, Bayes-geschrumpft (30 Paare) zum Prior `2 · (12 + 7k)²`; `σ_Paar = √(Σ_r d_{k_r}²)`
+* **Glücks-Streuung σ_Paar für die Elo (Paar-Differenzen):** Wizard `d_k² = Ø (x_i − x_j)²` über alle Spielerpaare
+  aller Runden mit k Karten, Bayes-geschrumpft (30 Paare) zum Startwert `(18 + 2,7k)²`; `σ_Paar = √(Σ_r d_{k_r}²)`
   über die gespielten Runden. Canasta `d_h² = Ø (h_t − h_u)²` je Hand über alle Parteipaare, geschrumpft (30) zum
-  Prior `2 · 450²`; `σ_Paar = d_h · √Hände`. (Elo 2.0 nutzte `√2 · σ_Spiel` aus Einzelvarianzen.)
-* **Elo 3.0 (Wizard, Canasta, Combo – Parteien t, u; Wizard: jeder für sich):** weiches Paarergebnis
-  `S_tu = Φ((P_t − P_u) / σ_Paar)` (Gleichstand ½; ohne σ_Paar hart `S ∈ {1, ½, 0}`). Partei-Rating `R_t = Ø R_p`,
-  Erwartung `E_tu = 1 / (1 + 10^((R_u − R_t) / (400 · √2)))`. Gewicht je Gegner `w = 1 / √(2(T − 1))` (T = 3 → ½ wie
-  Elo 2.0; Duell `K/√2`; die ganze Partie zählt `√((T − 1)/2)`). `D_t = K · w · Σ_{u≠t}(S_tu − E_tu)`. Je Mitglied
-  `ΔR_p = D_t · m_p`, `m_p = s̄ · σ_p² / Σ_{q∈t} σ_q²` (σ vor der Partie inkl. Pause; gleiche σ → `s̄ / |t|`).
-  Nullsumme der Grundänderung: `Σ_t D_t = 0` und `Σ_{p∈t} m_p = s̄` → `Σ_p ΔR_p = 0`. Start 1500, K 32 (Einstellung).
-  Klassisches Elo (`S ∈ {1, ½, 0}`, `E` mit 400, `K/(N−1)`) läuft parallel nur zum Vergleich der Prognosegüte.
-  Per Simulation verworfen: Partielängen-Faktor, Siegbonus, Skalierung κ ≠ 1, Dämpfung von E durch g(σ).
-* **Elo 3.1 – Einspielphase (Einstellung `eloBoost`, Standard an):** Lernfaktor je Partei
+  Startwert `1179²`; `σ_Paar = d_h · √Hände`. Beide Startwerte entsprechen den Startmodellen der Siegchance: zu dritt
+  über 20 Runden ≈ 219 Punkte (Siegchance: 224), zu viert 160 (150), zu fünft 127 (113); Canasta aus `Aus` und `Andere`
+  (Abschnitt G) mit `√((μ_A − μ_B)² + σ_A² + σ_B²)`. Einordnung im Beleg: `|Δp| / σ_Paar` unter 0,4 „knapp“, unter 1 „deutlich“,
+  sonst „klar“.
+* **Elo 4.0 (Wizard, Canasta, Combo – Parteien t, u; Wizard: jeder für sich):** Ergebnis-Wert je Gegner
+  `S_tu = P · H_tu + (1 − P) · M_tu` mit dem Platz-Anteil `P = 0,7`, Platz `H ∈ {1, ½, 0}` und Abstand
+  `M_tu = Φ((P_t − P_u) / σ_Paar)` (Gleichstand ½; ohne σ_Paar `M = H`). Der knappste Sieg ist 0,85 wert, der klarste 1.
+  Partei-Rating `R_t = Ø R_p`, Elo-Chance `p_tu = 1 / (1 + 10^((R_u − R_t) / 1200))`, Erwartung `E_tu = ½ + γ · (p_tu − ½)`,
+  `γ = 0,65`, also `E ∈ [0,175; 0,825]`. Gewicht je Gegner `w = 1 / √(2(T − 1))` (T = 3 → ½; Duell `K/√2`; die ganze
+  Partie zählt `√((T − 1)/2)`). `D_t = K · w · Σ_{u≠t}(S_tu − E_tu)`. Je Mitglied `ΔR_p = D_t · m_p`,
+  `m_p = s̄ · σ_p² / Σ_{q∈t} σ_q²` (σ vor der Partie inkl. Pause; gleiche σ → `s̄ / |t|`).
+  Nullsumme der Grundänderung: `Σ_t D_t = 0` und `Σ_{p∈t} m_p = s̄` → `Σ_p ΔR_p = 0`. Start 1500, K 64 (Einstellung, 16–128).
+  **Zusage:** Aus `γ < P` folgt `S − E > 0` für jeden geschlagenen und `< 0` für jeden besser platzierten Gegner, bei jedem
+  Elo-Abstand. Wer allein Erster ist, gewinnt also immer Elo, wer allein Letzter ist, verliert immer.
+  Klassisches Elo (`S ∈ {1, ½, 0}`, `E` mit 400, `K/(N−1)`, K fest 32) läuft parallel nur zum Vergleich der Prognosegüte.
+  Aus früheren Simulationen verworfen: Partielängen-Faktor, Skalierung κ ≠ 1, Dämpfung von E durch g(σ).
+* **Einspielphase (Einstellung `eloBoost`, Standard an):** Lernfaktor je Partei
   `λ_t = 1 + β · clamp((σ_t² − σ_min²) / (σ₀² − σ_min²), 0, 1)`, `β = 2`, `σ_t = √(Ø σ_p²)` vor der Partie inkl. Pause.
   Änderung je Mitglied `ΔR_p = λ_t · D_t · m_p`. Grundänderung `D_t · m_p` bleibt exakt nullsummig; mit λ ≠ 1 ist die
   Gesamtsumme ≠ 0 (ein Neuling verschiebt die Summe, Eingespielte verlieren nicht mehr als ohne λ). Alle λ = 1 ⇒
-  exakte Nullsumme. Aus: `λ ≡ 1` (= Elo 3.0). Per Simulation verworfen: höheres festes K, Partien-Zähler,
-  σ²-proportionale Glicko-Lernrate, λ je Person statt je Partei.
+  exakte Nullsumme. Aus: `λ ≡ 1`.
+* **Gespeicherte Einstellungen (`domain/settings.ts`):** Fehlt `eloV` oder ist es kleiner als 4, wird das gespeicherte `eloK`
+  einmal verdoppelt (Standard früher 32, jetzt 64; Grenzen 16–128) und `eloV = 4` gesetzt. Gilt für IndexedDB, Claude-Speicher
+  und Backups. Die Partien selbst bleiben unverändert, jede Elo wird bei jedem Laden aus ihnen gerechnet.
 * **Elo-Beleg (je Person und Partie, exakt):** `m̄ = s̄ / |t|`, `c = K · w · m̄`, `E⁰_pu = E(R_p, R_u)` (eigenes Rating
-  ohne Partner), `H_tu ∈ {1, ½, 0}`. Sieg `= c Σ(H − ½)`, Abstand `= c Σ(S − H)`, Gegner `= c Σ(½ − E⁰)`,
+  ohne Partner). Platz `= c · P · Σ(H − ½)`, Abstand `= c · (1 − P) · Σ(M − ½)`, Gegnerstärke `= c Σ(½ − E⁰)`,
   Partner `= c Σ(E⁰ − E)`, Anteil `= K w (m_p − m̄) Σ(S − E)`, Einspielphase `= (λ_t − 1) · K w m_p Σ(S − E)`;
   Summe `= ΔR_p`. Elo-Quellen = Summe der Belege `= R_p − Start`. Elo-Einsatz und Live-Hochrechnung rechnen mit
   demselben λ.
 * **Elo-Einsatz vor der Partie:** typisches σ_Paar (Wizard: R Runden, Standard `60 / N`; Canasta:
-  `Ø Hände bis 5000 · Ziel / 5000`), knapp `S = 0,6` (`Δp = 0,253 σ_Paar`), klar `S = 0,9` (`Δp = 1,282 σ_Paar`);
-  mehr als zwei Parteien: Fokus-Partei mit ±Δp vor allen anderen, die untereinander gleichauf sind.
-  Break-even (2 Parteien) `Δp* = σ_Paar · Φ⁻¹(E)`. Elo-Kurve: ΔR in Abhängigkeit von Δp.
+  `Ø Hände bis 5000 · Ziel / 5000`, mit 3 Partien zu 5 Händen geschrumpft), knapp `M = 0,6` (`Δp = 0,253 σ_Paar`, `S = 0,88`), klar `M = 0,9`
+  (`Δp = 1,282 σ_Paar`, `S = 0,97`); mehr als zwei Parteien: Fokus-Partei mit ±Δp vor allen anderen, die untereinander
+  gleichauf sind. Einen Break-even-Abstand gibt es nicht mehr: Die Elo-Kurve (ΔR in Abhängigkeit von Δp) springt bei
+  Gleichstand und hat links davon nie ein Plus, rechts nie ein Minus.
 * **Live-Hochrechnung:** ΔR, wenn die Partie jetzt endete: σ_Paar nur der gespielten Runden/Hände, Ratings vor
   der Partie – identisch zur Wertung einer vorzeitig beendeten Partie.
-* **Unsicherheit σ (Anzeige, Prognose und Team-Anteil, nicht die Schrittweite Einzelner):** `q = ln 10 / 400`,
-  `g(σ) = 1 / √(1 + 3q²σ²/π²)`, Information `I = q² · Σ_u w · g(σ_u)² · E(1 − E)` mit `w = 1/√(T−1)`,
-  `σ' = max(σ_min, 1 / √(1/σ² + I))`, `σ₀ = 200`, `σ_min = √(K / q)` (≈ 74,6 bei K 32).
-  Pause: `σ² += c² · Tage`, `c² = (σ₀² − σ_min²) / 730`, höchstens σ₀. Vorläufig bei `σ > 140`.
-* **Prognosen:** `P(i vor j) = 1 / (1 + 10^(−g(σ_ij) · (R_i − R_j) / 400))`, `σ_ij = √(σ_i² + σ_j²)`;
-  `P(i wirklich stärker) = Φ((R_i − R_j) / σ_ij)`; Siegchance vor der Partie: Luce `π_i ∝ 10^(a · R_i / 400)`,
-  `a = g(√2 · σ̄)`, `σ̄ = √(Ø σ²)`.
+* **Unsicherheit σ (Anzeige, Prognose, Team-Anteil und Einspielphase):** `q = ln 10 / 700`,
+  `g(σ) = 1 / √(1 + 3q²σ²/π²)`, Information `I = q² · Σ_u w · g(σ_u)² · G(1 − G)` mit `w = 1/√(T−1)` und
+  `G = 1 / (1 + 10^(−g(σ_u) · (R_t − R_u) / 700))`, `σ' = max(σ_min, 1 / √(1/σ² + I))`, `σ₀ = 350`,
+  `σ_min = √(K / q)` (≈ 139,5 bei K 64). Pause: `σ² += c² · Tage`, `c² = (σ₀² − σ_min²) / 730`, höchstens σ₀.
+  Vorläufig bei `σ > 245`. Gegenüber der früheren Skala (σ₀ 200, 400 Punkte) ist alles um 1,75 gestreckt, so wie sich die
+  Elo-Werte jetzt weiter verteilen.
+* **Prognosen:** `P(i vor j) = 1 / (1 + 10^(−g(σ_ij) · (R_i − R_j) / 1200))`, `g` hier mit `q = ln 10 / 1200`,
+  `σ_ij = √(σ_i² + σ_j²)`; `P(i wirklich stärker) = Φ((R_i − R_j) / σ_ij)`; Siegchance vor der Partie:
+  Luce `π_i ∝ 10^(a · R_i / 1200)`, `a = g(√2 · σ̄)`, `σ̄ = √(Ø σ²)`.
 * **Combo-Elo:** eine Wertung über alle Partien beider Spiele, zeitlich sortiert, mit denselben Regeln
   (Wizard: Einzelspieler; Canasta: Parteien). σ_Paar macht die Vorsprünge beider Spiele vergleichbar, das
   Gewicht `1/√(2(T − 1))` die Partien mit unterschiedlich vielen Parteien.
@@ -183,11 +195,12 @@
 * **Elo-Verlauf (`eloTimeline`):** Jede Linie beginnt beim Startwert (1500), auch wenn jemand erst später dazukommt: Der erste Punkt
   steht an der Stelle vor der eigenen ersten Partie. Danach folgt ein Punkt je Partie mit der Elo danach. Gilt für alle Diagramme
   (Elo-Rennen, Verläufe in Analytics, Karriere im Profil, Sparklines).
-* **Form:** Alle starten bei `F₀ = 50`. Leistung einer Partie `L = clamp(50 + 100 · (S − E), 0, 100)` mit Ergebnis S und Erwartung E
-  aus der Combo-Elo; 50 heißt: genau wie erwartet. `F ← F + 0,25 · (L − F)`. „Topform“ und „Formtief“ ab 3 Partien und
+* **Form:** Alle starten bei `F₀ = 50`. Leistung einer Partie `L = clamp(50 + 100 · (M̄ − Ē), 0, 100)` mit der mittleren
+  Punkt-Leistung `M̄ = Ø Φ(Δp/σ_Paar)` und der Erwartung `Ē = Ø 1 / (1 + 10^((R_u − R_t) / (1200 · √2)))` aus der Combo-Elo;
+  50 heißt: genau wie erwartet. Der Platz-Anteil der Elo geht hier nicht ein, damit ein knapper Ausgang knapp bleibt. `F ← F + 0,25 · (L − F)`. „Topform“ und „Formtief“ ab 3 Partien und
   mindestens 15 Punkten Abstand zur Mitte. In der Simulation mit gleich starken Spielern löst das bei 5–18 % grundlos aus.
-* **Ligen (`league.ts`):** Name für den Elo-Bereich, gerechnet am gerundeten Abstand zum Startwert: Bronze unter −70, Silber ab −70,
-  Gold ab −20, Platin ab +30, Diamant ab +80, Legende ab +140. Alle starten in Gold.
+* **Ligen (`league.ts`):** Name für den Elo-Bereich, gerechnet am gerundeten Abstand zum Startwert: Bronze unter −200, Silber ab −200,
+  Gold ab −50, Platin ab +100, Diamant ab +250, Legende ab +400. Jede Liga ist 150 Punkte breit, alle starten in Gold.
 * **Siegerehrung (`ceremony.ts`) und Abend-Rückblick (`recap.ts`)** werten nichts neu, sie stellen nur zusammen: Reihenfolge,
   Combo-Elo vorher und nachher, Liga-Wechsel (nicht bei der ersten Partie), Rekorde (ab 4 Partien des Spiels) und Erfolge dieser
   Partie. Der Rückblick braucht einen Abend mit mindestens zwei Partien und zeigt höchstens vier Momente; ein Umschwung zählt
@@ -214,7 +227,7 @@
   exakte Faltung der Hand-Differenzen über die Ø Resthände (Ø Handzahl beendeter Open-End-Partien, Prior 6 mit
   Gewicht 3). 3+ Parteien: Simulation mit Seed = Hash(Stand), 2000 Läufe für den aktuellen Stand, 1000 für ältere
   Verlaufspunkte.
-* **Canasta-Elo 3.0:** Partei-Rating = Ø der Mitglieder, Partei-σ = √(Ø σ²) (für Prognosen und σ-Information);
+* **Canasta-Elo:** Partei-Rating = Ø der Mitglieder, Partei-σ = √(Ø σ²) (für Prognosen und σ-Information);
   `σ_Paar = d_h · √Hände`; Partei-Delta `D_t` wie oben, je Mitglied `D_t · s̄ · σ_p² / Σσ²` → exakt nullsummen-invariant
   auch bei ungleicher Teamgröße und ungleicher Unsicherheit.
 

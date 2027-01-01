@@ -1,33 +1,16 @@
-import { mean, normCdf, normInv } from './stats';
+import { mean, normCdf } from './stats';
 
 /* =====================================================================
  * Gemeinsame Bausteine
  * ===================================================================== */
 
-/** Klassische Elo-Erwartung von i gegen j */
+/** Klassische Elo-Erwartung von i gegen j (Skala 400) – nur für die Vergleichsbasis */
 export const expected = (ri: number, rj: number): number => 1 / (1 + Math.pow(10, (rj - ri) / 400));
 
 /** S_ij aus Scores (höher = besser): 1 / 0.5 / 0 */
 export const pairResult = (si: number, sj: number): number => (si > sj ? 1 : si < sj ? 0 : 0.5);
 
-/** Skalenfaktor der weichen Erwartung: Vorsprung streut zusätzlich (Thurstone-Modell) ⇒ Kurve √2-mal flacher */
-export const SOFT_SCALE = Math.SQRT2;
-
-/** Erwartung eines weichen Ergebnisses von i gegen j: 1/(1 + 10^{(R_j − R_i)/(400·√2)}) */
-export const expectedSoft = (ri: number, rj: number): number => 1 / (1 + Math.pow(10, (rj - ri) / (400 * SOFT_SCALE)));
-
 const hasLuck = (luck?: number): luck is number => luck !== undefined && luck > 0 && Number.isFinite(luck);
-
-/**
- * Weiches Ergebnis mit Vorsprung (Elo 2.0): S_ij = Φ((p_i − p_j) / (√2 · σ_Spiel)).
- * σ_Spiel = Glücks-Streuung der Endsumme einer Partei in dieser Partie (Punkte).
- * Knapper Sieg ≈ ½, klarer Sieg → 1. Ohne σ_Spiel: hartes Ergebnis 1 / ½ / 0.
- */
-export function softResult(si: number, sj: number, luck?: number): number {
-  if (!hasLuck(luck)) return pairResult(si, sj);
-  if (si === sj) return 0.5;
-  return normCdf((si - sj) / (Math.SQRT2 * luck));
-}
 
 export interface EloInput {
   gameId: string;
@@ -35,10 +18,8 @@ export interface EloInput {
   /** Parteien mit Spieler-IDs; Einzel = je 1 Spieler */
   sides: string[][];
   sideScores: number[];
-  /** Elo 3.0: Glücks-Streuung σ_Paar des Vorsprungs zweier Parteien in dieser Partie (Punkte) */
+  /** Glücks-Streuung σ_Paar des Vorsprungs zweier Parteien in dieser Partie (Punkte); fehlt sie, zählt nur der Platz */
   pairLuck?: number;
-  /** Elo 2.0 (kompatibel): Glücks-Streuung σ_Spiel einer Partei; σ_Paar = √2 · σ_Spiel. Fehlt beides → harte Ergebnisse 1/½/0 */
-  luck?: number;
 }
 
 export interface EloEntry {
@@ -53,34 +34,34 @@ export interface EloEntry {
   rdAfter: number;
   /** Partien dieser Wertung vor dieser Partie */
   n: number;
-  /** Ø Ergebnis S gegen die Gegner (weich, 0…1) */
+  /** Ø Punkt-Leistung Φ(Δp/σ_Paar) gegen die Gegner (0…1) – Grundlage der Form, nicht der Elo */
   score: number;
-  /** Ø Erwartung E gegen die Gegner (0…1) */
+  /** Ø Punkt-Leistung, die die Ratings vor der Partie erwarten ließen (0…1) */
   exp: number;
-  /** Elo-Beleg: Zerlegung der Änderung (Sieg, Abstand, Gegnerstärke, Partner, Anteil) */
+  /** Elo-Beleg: Zerlegung der Änderung (Platz, Abstand, Gegnerstärke, Partner, Anteil, Einspielphase) */
   parts: EloParts;
 }
 
 /* =====================================================================
- * Mehrspieler- und Team-Elo (Nullsumme)
+ * Klassisches Elo (harte Ergebnisse, feste Lernrate K) – Vergleichsbasis
  * ===================================================================== */
 
+/** Lernrate des klassischen Elo in der Vergleichsbasis (Schach-Standard, unabhängig von der Einstellung) */
+export const CLASSIC_K = 32;
+
 /**
- * Multiplayer-Elo: ΔR_i = K/(N−1) · Σ_{j≠i} (S_ij − E_ij).
+ * Multiplayer-Elo: ΔR_i = K/(N−1) · Σ_{j≠i} (S_ij − E_ij), S = 1 / ½ / 0.
  * Exakt nullsummen-invariant, da S_ij + S_ji = 1 und E_ij + E_ji = 1.
  * Für numerische Exaktheit wird jeder Paarterm einmal berechnet und antisymmetrisch verbucht.
- * Mit `luck` (Elo 2.0): weiches Ergebnis S = Φ(Δp/(√2σ_Spiel)) gegen die weiche Erwartung expectedSoft;
- * ohne: 1 / ½ / 0 gegen die klassische Erwartung.
  */
-export function multiplayerEloDeltas(ratings: readonly number[], scores: readonly number[], K: number, luck?: number): number[] {
+export function multiplayerEloDeltas(ratings: readonly number[], scores: readonly number[], K: number): number[] {
   const n = ratings.length;
   const d = new Array<number>(n).fill(0);
   if (n < 2) return d;
   const f = K / (n - 1);
-  const exp = hasLuck(luck) ? expectedSoft : expected;
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
-      const term = f * (softResult(scores[i]!, scores[j]!, luck) - exp(ratings[i]!, ratings[j]!));
+      const term = f * (pairResult(scores[i]!, scores[j]!) - expected(ratings[i]!, ratings[j]!));
       d[i]! += term;
       d[j]! -= term;
     }
@@ -92,16 +73,12 @@ export function multiplayerEloDeltas(ratings: readonly number[], scores: readonl
  * Team-Elo (Canasta): Partei-Rating = Ø der Mitglieder, Partei-Delta D_t via Multiplayer-Elo über Parteien,
  * Mitglieds-Delta = D_t · s̄ / |t| ⇒ Σ_Spieler = s̄ · Σ_t D_t = 0 (auch bei ungleichen Teamgrößen).
  */
-export function teamEloDeltas(sideRatings: readonly (readonly number[])[], sideScores: readonly number[], K: number, luck?: number): number[][] {
+export function teamEloDeltas(sideRatings: readonly (readonly number[])[], sideScores: readonly number[], K: number): number[][] {
   const teamR = sideRatings.map((rs) => mean(rs as number[], 1500));
-  const D = multiplayerEloDeltas(teamR, sideScores, K, luck);
+  const D = multiplayerEloDeltas(teamR, sideScores, K);
   const sBar = mean(sideRatings.map((rs) => rs.length));
   return sideRatings.map((rs, t) => rs.map(() => (rs.length ? (D[t]! * sBar) / rs.length : 0)));
 }
-
-/* =====================================================================
- * Klassisches Elo (harte Ergebnisse, feste Lernrate K) – Vergleichsbasis
- * ===================================================================== */
 
 export interface ClassicEloResult {
   ratings: Map<string, number>;
@@ -142,53 +119,84 @@ export function computeClassicElo(inputs: readonly EloInput[], K: number, start:
 }
 
 /* =====================================================================
- * Elo 3.0 / 3.1
+ * Elo 4.0
  *
- * 1. Vorsprung zählt: statt 1 / ½ / 0 geht das weiche Ergebnis S = Φ(Δp / σ_Paar) ein.
- *    σ_Paar ist die Glücks-Streuung des VORSPRUNGS zweier Parteien in genau dieser Partie –
- *    geschätzt aus den paarweisen Punkt-Differenzen aller gespielten Runden bzw. Hände (wächst mit
- *    der Partielänge). So sind Wizard- und Canasta-Ergebnisse auf derselben Skala (Combo-Elo).
- * 2. Gegnerstärke: erwartet wird E = 1/(1 + 10^{−ΔR/(400·√2)}) (Thurstone: auch der Vorsprung hängt
- *    vom Glück ab ⇒ √2-mal flacher). 100 Punkte Rating-Differenz ≈ 64 % Siegchance.
- * 3. Feldgröße: Jeder Gegner zählt mit w = 1/√(2(T−1)). Zu dritt wie in Elo 2.0 je ½; eine Partie mit
- *    mehr Gegnern zählt insgesamt mehr (√((T−1)/2)), aber nicht linear – alle Vergleiche hängen vom
- *    selben Blatt ab. Ein Duell zählt 1/√2.
+ * 1. Platz vor Abstand: Gegen jeden Gegner zählt der Ergebnis-Wert S = ½ ± ½·(P + (1 − P)·m) mit
+ *    P = 70 % für den Platz (vor ihm / hinter ihm) und 30 % für den Abstand. m = 2Φ(|Δp| / σ_Paar) − 1
+ *    misst den Abstand an der Glücks-Streuung des VORSPRUNGS in genau dieser Partie – geschätzt aus den
+ *    paarweisen Punkt-Differenzen aller gespielten Runden bzw. Hände. So liegen Wizard und Canasta auf
+ *    derselben Skala (Combo-Elo). Schon der knappste Sieg ist 85 % wert, der klarste 100 %.
+ * 2. Gegnerstärke, abgeschwächt: erwartet wird E = ½ + γ·(p − ½). p = 1/(1 + 10^{−ΔR/1200}) ist die
+ *    Chance laut Elo, γ = 65 % ihr Gewicht. E bleibt immer zwischen 17,5 % und 82,5 % und damit unter
+ *    dem Wert des knappsten Siegs (85 %). Deshalb gilt ohne Ausnahme: Jeder geschlagene Gegner bringt
+ *    Elo, jeder Gegner vor dir kostet. Wer allein gewinnt, gewinnt immer Elo; wer allein Letzter wird,
+ *    verliert immer.
+ * 3. Feldgröße: Jeder Gegner zählt mit w = 1/√(2(T−1)). Zu dritt je ½; eine Partie mit mehr Gegnern
+ *    zählt insgesamt mehr (√((T−1)/2)), aber nicht linear – alle Vergleiche hängen vom selben Blatt ab.
  * 4. Partner (Canasta): Partei-Rating = Ø der Mitglieder. Das Partei-Ergebnis wird nach Unsicherheit
  *    verteilt: Anteil_i = σ_i² / Σσ² (gleiches σ ⇒ halbe-halbe; wer unsicherer eingestuft ist, lernt mehr).
- * 5. Unsicherheit σ wie Elo 2.0 (Glicko-Information, je Gegner 1/√(T−1)).
- * 6. Einspielphase (Elo 3.1): Lernfaktor λ = 1 + β·(σ_t² − σ_min²)/(σ₀² − σ_min²), β = 2 – ganz neue Parteien
- *    lernen dreifach, eingespielte normal, nach langer Pause wieder etwas mehr. Unter eingespielten Spielern
- *    bleibt die Rechnung eine exakte Nullsumme; die Grundänderung (vor λ) ist es immer.
- * 7. Jede Elo-Änderung wird zerlegt (Elo-Beleg): Sieg/Niederlage + Abstand + Gegnerstärke + Partner + Anteil
+ * 5. Unsicherheit σ nach Glicko (Information je Gegner 1/√(T−1)), Start ±350.
+ * 6. Einspielphase: Lernfaktor λ = 1 + β·(σ_t² − σ_min²)/(σ₀² − σ_min²), β = 2 – ganz neue Parteien
+ *    lernen dreifach, eingespielte normal, nach langer Pause wieder etwas mehr. Die Grundänderung (vor λ)
+ *    ist immer eine exakte Nullsumme.
+ * 7. Jede Elo-Änderung wird zerlegt (Elo-Beleg): Platz + Abstand + Gegnerstärke + Partner + Anteil
  *    + Einspielphase.
  *
- * Simulation (150 Gruppen je Szenario, wahre Stärke bekannt): Combo-Elo sagt ~1,1–1,4 % besser voraus,
- * Canasta etwas besser, Wizard gleich gut. Getestet und verworfen: Partielängen-Faktor, Sieg-Bonus,
- * andere Abstands-Skalen κ, Unsicherheits-Dämpfung der Erwartung.
- * Einspielphase (400 Gruppen, 6 Szenarien): Vorhersage Wizard +0,13…+0,26 %, Combo +0,06…+0,10 %,
- * Canasta −0,06…+0,19 %; Partien-Zähler-Varianten und Glicko-σ²-Faktor schnitten schlechter ab.
+ * Geprüft an 300 simulierten Gruppen mit bekannter Spielstärke (je 60 Partien): Gegenüber Elo 3.1 bewegt
+ * sich die Elo gut dreimal so stark, und der alleinige Erste verliert nie (vorher in 1 bis 4 % der Partien).
+ * Die Prognosen bleiben gleich gut (Log-Loss ± 0,15 %). Die Rangfolge trifft fast genauso gut: Rangkorrelation
+ * nach 30 Partien Wizard 0,77 statt 0,79, Canasta 0,48 wie vorher, Combo 0,64 statt 0,65.
  * ===================================================================== */
 
-/** q = ln 10 / 400 */
-export const Q = Math.LN10 / 400;
-/** Start-Unsicherheit σ₀ */
-export const RD0 = 200;
+/** Anteil des Platzes am Ergebnis-Wert; der Rest ist der Punkt-Abstand */
+export const PLACE_SHARE = 0.7;
+/** Wie stark die Elo-Chance in die Erwartung eingeht. Kleiner als PLACE_SHARE, sonst könnte ein Sieg Elo kosten. */
+export const OPP_SHARE = 0.65;
+/** So viele Punkte Vorsprung bedeuten eine Chance von 10 : 1 (klassisches Elo: 400) */
+export const ELO_SCALE = 1200;
+
+/** Chance von i gegen j laut Elo, ohne Unsicherheit: 1/(1 + 10^{(R_j − R_i)/1200}) */
+export const eloChance = (ri: number, rj: number): number => 1 / (1 + Math.pow(10, (rj - ri) / ELO_SCALE));
+
+/** Erwartung in der Elo-Rechnung: nur zu γ = 65 % von der Elo-Chance bestimmt, also nie unter 17,5 % oder über 82,5 % */
+export const expectedResult = (ri: number, rj: number): number => 0.5 + OPP_SHARE * (eloChance(ri, rj) - 0.5);
+
+/** Punkt-Leistung gegen einen Gegner: Φ(Δp / σ_Paar); ohne σ_Paar hart 1 / ½ / 0 */
+export function softPair(si: number, sj: number, pairLuck?: number): number {
+  if (!hasLuck(pairLuck)) return pairResult(si, sj);
+  if (si === sj) return 0.5;
+  return normCdf((si - sj) / pairLuck);
+}
+
+/** Ergebnis-Wert S: 70 % Platz, 30 % Abstand. Gleichstand ½, knapper Sieg ab 0,85, klarer Sieg bis 1. */
+export const resultValue = (si: number, sj: number, pairLuck?: number): number =>
+  PLACE_SHARE * pairResult(si, sj) + (1 - PLACE_SHARE) * softPair(si, sj, pairLuck);
+
+/** Erwartete Punkt-Leistung aus den Ratings (für die Form): Auch der Vorsprung hängt vom Glück ab ⇒ Kurve √2-mal flacher */
+export const expectedSoft = (ri: number, rj: number): number => 1 / (1 + Math.pow(10, (rj - ri) / (ELO_SCALE * Math.SQRT2)));
+
+/** Start-Unsicherheit σ₀ (wie im Glicko-Standard) */
+export const RD0 = 350;
+/** Skala der σ-Rechnung: 700 Punkte ≙ 400 im klassischen Glicko mit σ₀ = 200 */
+const INFO_SCALE = 2 * RD0;
+/** q = ln 10 / 700 */
+export const Q = Math.LN10 / INFO_SCALE;
 /** Pause, nach der σ wieder von σ_min auf σ₀ gestiegen ist (Tage) */
 export const RD_RECOVERY_DAYS = 730;
-/** Ab dieser Unsicherheit gilt ein Rating als vorläufig (≈ die ersten 5 Partien oder nach ~10 Monaten Pause) */
-export const PROVISIONAL_RD = 140;
+/** Ab dieser Unsicherheit gilt ein Rating als vorläufig (≈ die ersten Partien oder nach ~10 Monaten Pause) */
+export const PROVISIONAL_RD = 245;
 const DAY = 86_400_000;
 
-/** Dämpfung durch Unsicherheit: g(σ) = 1/√(1 + 3q²σ²/π²) */
-export const gRD = (rd: number): number => 1 / Math.sqrt(1 + (3 * Q * Q * rd * rd) / (Math.PI * Math.PI));
+/** Dämpfung durch Unsicherheit bei Punkteskala `scale`: g(σ) = 1/√(1 + 3q²σ²/π²), q = ln 10 / scale */
+export const gRD = (rd: number, scale = ELO_SCALE): number => 1 / Math.sqrt(1 + (3 * (Math.LN10 / scale) ** 2 * rd * rd) / (Math.PI * Math.PI));
 
-/** Erwartung von i gegen j, gedämpft durch die Unsicherheit σ (Glicko-E) */
-export const expectedG = (ri: number, rj: number, rd: number): number => 1 / (1 + Math.pow(10, (-gRD(rd) * (ri - rj)) / 400));
+/** Chance von i gegen j, gedämpft durch die Unsicherheit σ (Glicko-E) */
+export const expectedG = (ri: number, rj: number, rd: number, scale = ELO_SCALE): number => 1 / (1 + Math.pow(10, (-gRD(rd, scale) * (ri - rj)) / scale));
 
 export interface EloParams {
   /** Startwert (Einstellung, Standard 1500) */
   start: number;
-  /** Lernrate K (Einstellung, Standard 32) */
+  /** Lernrate K (Einstellung, Standard 64) */
   K: number;
   /** Start-Unsicherheit σ₀ (zugleich Obergrenze) */
   rd0: number;
@@ -242,12 +250,12 @@ export interface Opp {
   w?: number;
 }
 
-/** Glicko-Information einer Partie aus Sicht eines Ratings r: I = q² Σ w g(σ_j)² E_j (1 − E_j) */
+/** Glicko-Information einer Partie aus Sicht eines Ratings r: I = q² Σ w g(σ_j)² E_j (1 − E_j), q = ln 10 / 700 */
 export function glickoInfo(r: number, opps: readonly Opp[]): number {
   let info = 0;
   for (const o of opps) {
-    const g = gRD(o.rd);
-    const e = expectedG(r, o.r, o.rd);
+    const g = gRD(o.rd, INFO_SCALE);
+    const e = expectedG(r, o.r, o.rd, INFO_SCALE);
     info += (o.w ?? 1) * g * g * e * (1 - e);
   }
   return Q * Q * info;
@@ -256,23 +264,12 @@ export function glickoInfo(r: number, opps: readonly Opp[]): number {
 /** Neue Unsicherheit: σ' = max(σ_min, 1/√(1/σ² + I)) */
 export const rdAfterGame = (rd: number, info: number, rdMin = 0): number => Math.max(rdMin, Math.sqrt(1 / (1 / (rd * rd) + info)));
 
-/** Elo 3.0: Gewicht je Gegner-Partei w = 1/√(2(T−1)) (T = Anzahl Parteien) */
+/** Gewicht je Gegner-Partei w = 1/√(2(T−1)) (T = Anzahl Parteien) */
 export const pairWeight = (T: number): number => (T >= 2 ? 1 / Math.sqrt(2 * (T - 1)) : 0);
 /** Gewicht der ganzen Partie (Summe über die Gegner): (T−1)·w = √((T−1)/2) – zu dritt 1 */
 export const gameWeight = (T: number): number => (T >= 2 ? (T - 1) * pairWeight(T) : 0);
 /** Informationsgewicht je Gegner-Partei für σ: 1/√(T−1) */
 export const infoWeight = (T: number): number => (T >= 2 ? 1 / Math.sqrt(T - 1) : 0);
-
-/** Weiches Ergebnis aus dem Vorsprung: S = Φ(Δp / σ_Paar); ohne σ_Paar hart 1 / ½ / 0 */
-export function softPair(si: number, sj: number, pairLuck?: number): number {
-  if (!hasLuck(pairLuck)) return pairResult(si, sj);
-  if (si === sj) return 0.5;
-  return normCdf((si - sj) / pairLuck);
-}
-
-/** σ_Paar einer Eingabe: direkt oder (Elo 2.0) √2 · σ_Spiel */
-export const pairLuckOf = (g: Pick<EloInput, 'pairLuck' | 'luck'>): number | undefined =>
-  hasLuck(g.pairLuck) ? g.pairLuck : hasLuck(g.luck) ? Math.SQRT2 * g.luck : undefined;
 
 export interface SideState {
   r: number;
@@ -287,11 +284,13 @@ export interface EloPair {
   r: number;
   /** Punkt-Vorsprung: eigene Partei − Gegner */
   margin: number;
-  /** hartes Ergebnis 1 / ½ / 0 */
+  /** Platz: 1 vor ihm, ½ gleichauf, 0 hinter ihm */
   H: number;
-  /** weiches Ergebnis Φ(Vorsprung / σ_Paar) */
+  /** Punkt-Leistung Φ(Vorsprung / σ_Paar) */
+  M: number;
+  /** Ergebnis-Wert: 70 % Platz H + 30 % Abstand M */
   S: number;
-  /** Erwartung der eigenen Partei (Team-Ø) gegen diesen Gegner */
+  /** Erwartung der eigenen Partei (Team-Ø) gegen diesen Gegner (17,5 … 82,5 %) */
   E: number;
   /** Erwartung, wenn die eigene Partei so stark wäre wie dieses Mitglied (ohne Partner-Einfluss) */
   E0: number;
@@ -299,7 +298,7 @@ export interface EloPair {
 
 /**
  * Elo-Beleg: woraus sich die Änderung eines Mitglieds zusammensetzt.
- * delta = win + margin + opp + partner + shareAdj (exakt bis auf Rundung).
+ * delta = win + margin + opp + partner + shareAdj + boost (exakt bis auf Rundung).
  */
 export interface EloParts {
   /** Lernrate K */
@@ -308,7 +307,7 @@ export interface EloParts {
   T: number;
   /** Gewicht je Gegner-Partei 1/√(2(T−1)) */
   w: number;
-  /** σ_Paar der Partie (Punkte); fehlt → hartes Ergebnis */
+  /** σ_Paar der Partie (Punkte); fehlt → der Abstand zählt wie ein klarer Sieg */
   luck?: number;
   /** eigene Partei: Rating (Ø) und Größe */
   sideR: number;
@@ -321,11 +320,11 @@ export interface EloParts {
   m: number;
   mEq: number;
   pairs: EloPair[];
-  /** Sieg/Niederlage: K·w·mEq·Σ(H − ½) */
+  /** Platz: K·w·mEq·0,7·Σ(H − ½) */
   win: number;
-  /** Abstand: K·w·mEq·Σ(S − H) – knapper Sieg zählt weniger, knappe Niederlage kostet weniger */
+  /** Abstand: K·w·mEq·0,3·Σ(M − ½) – knapp fast 0, klar bis zu 3/7 des Platz-Postens */
   margin: number;
-  /** Gegnerstärke: K·w·mEq·Σ(½ − E₀) – gegen Stärkere positiv */
+  /** Gegnerstärke: K·w·mEq·Σ(½ − E₀) – gegen Stärkere positiv, höchstens ±0,325 je Gegner */
   opp: number;
   /** Partner: K·w·mEq·Σ(E₀ − E) – ein stärkerer Partner macht die Partei zum Favoriten */
   partner: number;
@@ -348,38 +347,38 @@ export interface GameStep {
 }
 
 /**
- * Elo-3.0-Schritt einer Partie. `sides[t][i]` = Zustand von Mitglied i der Partei t VOR der Partie
- * (σ inkl. Pausenzuwachs). Ratings: Nullsummen-Elo mit weichen Ergebnissen; σ: Glicko-Information.
+ * Elo-Schritt einer Partie. `sides[t][i]` = Zustand von Mitglied i der Partei t VOR der Partie
+ * (σ inkl. Pausenzuwachs). Ratings: Nullsummen-Elo aus Ergebnis-Wert minus Erwartung; σ: Glicko-Information.
  * Auch für hypothetische Ergebnisse nutzbar (Elo-Rechner): einfach andere `sideScores` übergeben.
  */
 export function eloGame(sides: readonly (readonly SideState[])[], sideScores: readonly number[], p: EloParams, pairLuck?: number): GameStep[][] {
   const T = sides.length;
-  const soft = hasLuck(pairLuck);
-  const expF = soft ? expectedSoft : expected;
   const R = sides.map((s) => mean(s.map((m) => m.r), p.start));
   const SD = sides.map((s) => Math.sqrt(mean(s.map((m) => m.rd * m.rd), p.rd0 * p.rd0)));
   const w = pairWeight(T);
   const wAvg = T >= 2 ? 1 / (T - 1) : 0;
   const D = new Array<number>(T).fill(0);
-  const S = new Array<number>(T).fill(0);
-  const E = new Array<number>(T).fill(0);
+  const perf = new Array<number>(T).fill(0);
+  const perfExp = new Array<number>(T).fill(0);
   const pairs: EloPair[][] = sides.map(() => []);
   for (let t = 0; t < T; t++)
     for (let u = t + 1; u < T; u++) {
       const st = sideScores[t]!;
       const su = sideScores[u]!;
       const h = pairResult(st, su);
-      const s = soft ? softPair(st, su, pairLuck) : h;
-      const e = expF(R[t]!, R[u]!);
+      const m = softPair(st, su, pairLuck);
+      const s = resultValue(st, su, pairLuck);
+      const e = expectedResult(R[t]!, R[u]!);
       const term = p.K * w * (s - e);
       D[t]! += term;
       D[u]! -= term;
-      S[t]! += wAvg * s;
-      S[u]! += wAvg * (1 - s);
-      E[t]! += wAvg * e;
-      E[u]! += wAvg * (1 - e);
-      pairs[t]!.push({ side: u, r: R[u]!, margin: st - su, H: h, S: s, E: e, E0: e });
-      pairs[u]!.push({ side: t, r: R[t]!, margin: su - st, H: 1 - h, S: 1 - s, E: 1 - e, E0: 1 - e });
+      const x = expectedSoft(R[t]!, R[u]!);
+      perf[t]! += wAvg * m;
+      perf[u]! += wAvg * (1 - m);
+      perfExp[t]! += wAvg * x;
+      perfExp[u]! += wAvg * (1 - x);
+      pairs[t]!.push({ side: u, r: R[u]!, margin: st - su, H: h, M: m, S: s, E: e, E0: e });
+      pairs[u]!.push({ side: t, r: R[t]!, margin: su - st, H: 1 - h, M: 1 - m, S: 1 - s, E: 1 - e, E0: 1 - e });
     }
   const sBar = mean(sides.map((s) => s.length));
   const iw = infoWeight(T);
@@ -398,12 +397,12 @@ export function eloGame(sides: readonly (readonly SideState[])[], sideScores: re
       const mEq = sBar / side.length;
       const mi = sBar * share;
       const c0 = p.K * w * mEq;
-      const mp = own.map((x) => ({ ...x, E0: side.length === 1 ? x.E : expF(m.r, x.r) }));
+      const mp = own.map((x) => ({ ...x, E0: side.length === 1 ? x.E : expectedResult(m.r, x.r) }));
       const parts: EloParts = {
         K: p.K,
         T,
         w,
-        luck: soft ? pairLuck : undefined,
+        luck: hasLuck(pairLuck) ? pairLuck : undefined,
         sideR: R[t]!,
         sideSize: side.length,
         own: m.r,
@@ -411,8 +410,8 @@ export function eloGame(sides: readonly (readonly SideState[])[], sideScores: re
         m: mi,
         mEq,
         pairs: mp,
-        win: c0 * mp.reduce((a, x) => a + (x.H - 0.5), 0),
-        margin: c0 * mp.reduce((a, x) => a + (x.S - x.H), 0),
+        win: c0 * PLACE_SHARE * mp.reduce((a, x) => a + (x.H - 0.5), 0),
+        margin: c0 * (1 - PLACE_SHARE) * mp.reduce((a, x) => a + (x.M - 0.5), 0),
         opp: c0 * mp.reduce((a, x) => a + (0.5 - x.E0), 0),
         partner: c0 * mp.reduce((a, x) => a + (x.E0 - x.E), 0),
         shareAdj: p.K * w * (mi - mEq) * sumSE,
@@ -423,17 +422,10 @@ export function eloGame(sides: readonly (readonly SideState[])[], sideScores: re
       const base = D[t]! * mi;
       parts.lambda = lam;
       parts.boost = (lam - 1) * base;
-      return { delta: lam === 1 ? base : base + parts.boost, rd: rdAfterGame(m.rd, info, p.rdMin), score: S[t]!, exp: E[t]!, parts };
+      return { delta: lam === 1 ? base : base + parts.boost, rd: rdAfterGame(m.rd, info, p.rdMin), score: perf[t]!, exp: perfExp[t]!, parts };
     });
   });
 }
-
-/**
- * Break-even-Vorsprung zweier Parteien: Ab diesem Punkt-Vorsprung gewinnt eine Partei Elo
- * (S = E ⇔ Δp = σ_Paar · Φ⁻¹(E)). Favoriten müssen also mit Abstand gewinnen, Außenseiter
- * gewinnen schon bei einer knappen Niederlage Elo.
- */
-export const breakEvenMargin = (E: number, pairLuck: number): number => pairLuck * normInv(Math.min(1 - 1e-9, Math.max(1e-9, E)));
 
 export interface EloResult {
   params: EloParams;
@@ -472,7 +464,7 @@ export function computeRatings(inputs: readonly EloInput[], p: EloParams): EloRe
   for (const g of [...inputs].sort(byTime)) {
     if (!playable(g)) continue;
     const states = statesBefore({ ratings, rd, lastT }, g.sides, g.t, p);
-    const res = eloGame(states, g.sideScores, p, pairLuckOf(g));
+    const res = eloGame(states, g.sideScores, p, g.pairLuck);
     const gm = new Map<string, EloEntry>();
     let total = 0;
     g.sides.forEach((side, t) =>
@@ -510,7 +502,6 @@ export function computeRatings(inputs: readonly EloInput[], p: EloParams): EloRe
   return { params: p, ratings, rd, lastT, games, history, perGame, gameSums };
 }
 
-
 /** Aktuelle Unsicherheit inkl. Pause bis `now` (unbekannt → σ₀) */
 export function rdNow(res: EloResult, pid: string, now: number): number {
   const last = res.lastT.get(pid);
@@ -535,7 +526,7 @@ export function standing(res: EloResult, pid: string, now: number): EloStanding 
 /** 95-%-Bereich: ± 1,96 σ */
 export const CI95 = 1.959963984540054;
 
-/** Prognose „Partei t landet vor Partei u“ (Elo 2.0): 1/(1 + 10^{−g(√(σ_t²+σ_u²))·(R_t − R_u)/400}) */
+/** Prognose „Partei t landet vor Partei u“: 1/(1 + 10^{−g(√(σ_t²+σ_u²))·(R_t − R_u)/1200}) */
 export function pAhead(rt: number, sdt: number, ru: number, sdu: number): number {
   return expectedG(rt, ru, Math.hypot(sdt, sdu));
 }
@@ -548,18 +539,18 @@ export function pStronger(rt: number, sdt: number, ru: number, sdu: number): num
 
 /**
  * Siegchance in einer Partie mit mehreren Parteien (Luce/Plackett-Luce-Modell auf Elo-Skala):
- * P(t gewinnt) = 10^{a·R_t/400} / Σ_u 10^{a·R_u/400}. Für zwei Parteien mit a = 1 identisch mit der Elo-Erwartung.
+ * P(t gewinnt) = 10^{a·R_t/1200} / Σ_u 10^{a·R_u/1200}. Für zwei Parteien mit a = 1 identisch mit `eloChance`.
  */
 export function luceWinChances(ratings: readonly number[], a = 1): number[] {
   if (!ratings.length) return [];
   const m = Math.max(...ratings);
-  const w = ratings.map((r) => Math.pow(10, (a * (r - m)) / 400));
+  const w = ratings.map((r) => Math.pow(10, (a * (r - m)) / ELO_SCALE));
   const s = w.reduce((x, y) => x + y, 0);
   return w.map((x) => x / s);
 }
 
 /**
- * Siegchancen (Elo 2.0) für Parteien mit Rating und σ: Luce mit a = g(√2 · σ̄), σ̄ = √(Ø σ_t²).
+ * Siegchancen für Parteien mit Rating und σ: Luce mit a = g(√2 · σ̄), σ̄ = √(Ø σ_t²).
  * Für zwei Parteien mit gleicher Unsicherheit identisch mit pAhead.
  */
 export function winChances(sides: readonly SideState[]): number[] {

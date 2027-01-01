@@ -1,6 +1,39 @@
 # Stichwerk – Selbst-Audit
 
-Stand: 26.12.2026 (v4.0) · Build `dist/index.html` (eine Datei mit JS, CSS, Bildern und Schrift, 1,7 MB)
+Stand: 01.01.2027 (v4.1.1) · Build `dist/index.html` (eine Datei mit JS, CSS, Bildern und Schrift, 1,9 MB)
+
+## Neu in v4.1: Elo 4.0, echte Wizard-Karten, Stirnrunde
+**Wunsch:** Die Elo soll sich stärker bewegen, denn nach vielen Partien lagen alle noch eng beieinander. Die Elo-Unterschiede sollen weniger ausmachen, und der Platz soll mehr zählen als der Abstand. Auslöser war eine Partie, in der kurz vor Schluss der Erste Elo verloren und der Letzte gewonnen hätte. Dazu Wizard-Karten statt normaler Spielkarten auf der Startseite und die Stirnrunde als Standard.
+
+**Rechnung (`engine/elo.ts`, rückwirkend für alle gespeicherten Partien):**
+- **Platz vor Abstand:** Der Ergebnis-Wert je Gegner besteht zu 70 % aus dem Platz und zu 30 % aus dem Abstand. Der knappste Sieg ist 85 % wert, der klarste 100 %.
+- **Gegnerstärke abgeschwächt:** Skala 1200 statt 400·√2, und die Chance geht nur zu 65 % in die Erwartung ein. Sie liegt damit immer zwischen 17,5 und 82,5 %, also unter dem Wert des knappsten Siegs.
+- **Folge ohne Ausnahme:** Jeder geschlagene Gegner bringt Elo, jeder besser platzierte kostet. Wer allein Erster ist, gewinnt immer, wer allein Letzter ist, verliert immer, auch bei großem Elo-Abstand.
+- **Mehr Ausschlag:** Lernrate K 64 statt 32 (Einstellung 16–128). Gespeicherte ältere Werte werden einmal verdoppelt (`domain/settings.ts`), auch aus alten Backups.
+- **Mitgewachsen:** Unsicherheit σ (Start 350, Untergrenze 139,5, vorläufig über 245) und die Ligen (Silber ab −200, Gold ab −50, Platin ab +100, Diamant ab +250, Legende ab +400). Form und Siegchancen in der laufenden Partie rechnen wie bisher.
+
+**Simulation (300 Gruppen × 60 Partien mit bekannter wahrer Stärke; gegen v4.0):**
+| Wertung | Ø Änderung je Partie | Spannweite nach 30 Partien | Log-Loss der Prognosen | Rangkorrelation nach 30 Partien |
+|---|---|---|---|---|
+| Wizard | 34,2 (vorher 10,0) | 668 (174) | 0,6592 (0,6603) | 0,771 (0,794) |
+| Canasta | 41,1 (13,8) | 455 (162) | 0,6892 (0,6883) | 0,480 (0,482) |
+| Combo | 29,8 (9,2) | 509 (141) | 0,6683 (0,6686) | 0,644 (0,651) |
+
+- Alleiniger Erster verliert Elo oder alleiniger Letzter gewinnt welche: 0 %, vorher je nach Wertung in 1,0 bis 3,6 % der Partien.
+- **Preis:** Die Vorhersagen sind gleich gut, aber die Rangfolge in Wizard und Combo wird etwas langsamer richtig. Der knappe Sieg, der jetzt fast voll zählt, ist oft Glück.
+- Der Break-even-Abstand beim „Elo-Einsatz“ entfällt: Jeder Sieg bringt Elo.
+
+**Wizard-Karten (`components/art.tsx`, `tools/wizard-karten`):** Die Kachel „Wizard-Spiel“, die Bühne einer laufenden Partie und „Neues Wizard-Spiel“ zeigen sechs Karten: einen Narren, vier Zahlenkarten in Blau, Rot, Grün und Gelb und den Zauberer. Die Zahlen von 1 bis 13 werden bei jedem Öffnen neu ausgeteilt. Die sechs Figuren sind eigene Zeichnungen (SVG), vorab gerendert zu WebP (107 kB); `bauen.cjs` zeichnet sie neu. Canasta behält die normalen Karten.
+
+**Stirnrunde:** Bei neuen Wizard-Partien ist „Runde 1 verdeckt“ an. In einer laufenden Partie lässt es sich im Menü umschalten, ältere Partien stellt „Daten“ mit einem Tipp um. Das ändert nur die Auswertung von Runde 1 (Spalte „Stirnrunde“), nicht Punkte, Elo oder Siegchancen.
+
+**Beim Prüfen gefunden und behoben:**
+1. **Knappe Begründung im Elo-Beleg.** Im Duell stand beim Posten „Platz“ nur „Sieg“, beim Partner teils „46 % statt 46 %“. Beide Texte sagen jetzt, was gemeint ist.
+2. **Fächer auf der Startseite.** Die sechste Karte lag im Handy-Format unter dem Titel und dem Rundenbalken. Winkel, Lage und Balkenlänge sind angepasst.
+3. **Glücks-Streuung der Elo (v4.1.1).** Das Maß für den Abstand ging mit unpassenden Startwerten los: bei Wizard mit 598 statt rund 220 Punkten für eine Partie zu dritt, bei Canasta mit 636 statt rund 1180 je Hand. Bei wenigen eigenen Partien blieb davon viel übrig. Ein klarer Wizard-Sieg zählte im Abstands-Anteil deshalb kaum mehr als ein knapper, und der Spielertyp der Spielphasen wurde bei wenigen Partien fast nie „klar“. Die Siegchance war schon in v1.3 umgestellt worden, die Elo nicht. Jetzt teilen sich beide dieselben Startwerte (`engine/wpa.ts`). Zwischen gleich starken Personen ist Ø (Abstand / σ)² jetzt 0,97 bis 1,16 (vorher 0,22 bis 0,44; 1 wäre genau richtig). Der Spielertyp schlägt bei reinem Zufall in 4,8 bis 6,1 % der Fälle an (vorgesehen: 5 %).
+4. **„Knapp“ und „deutlich“.** „Knapp“ endet im Beleg jetzt bei 0,4 statt 0,25 Streuungen, also dort, wo eine einzelne Runde oder Hand das Ergebnis nicht mehr dreht.
+
+**Grenzen:** Alle Elo-Werte ändern sich einmal deutlich. Geprüft in Chromium und WebKitGTK, nicht auf echten Geräten.
 
 ## Neu in v4.0: freie Kategorien-Zeile, echtes 3D, Einmarsch
 **Wunsch:** Die Kategorien in der Zeile oben wurden verdeckt, das soll weg; dazu die Grafik weiter ausbauen. Rechnungen (Elo, Form, Siegchancen) sind unverändert.
@@ -298,9 +331,12 @@ Diese Regeln waren direkt im veröffentlichten Artefakt ergänzt worden. Sie sin
 | Prüfung | Ergebnis |
 |---|---|
 | TypeScript strict (`noUncheckedIndexedAccess`, `noUnused*`) | 0 Fehler |
-| Vitest gesamt | 451/451 grün (17 Dateien) |
+| Vitest gesamt | 480/480 grün (20 Dateien) |
+| Vitest: Elo 4.0 | 12/12 grün: 3000 zufällige Partien mit Elo-Abständen bis 12 000 Punkte (alleiniger Erster gewinnt immer, alleiniger Letzter verliert immer, jeder Gegner hinter einem bringt Elo), Ausschlag eingespielter Spieler 25 bis 35 Elo, Spannweite gegen klassisches Elo, Umrechnung gespeicherter Lernraten auch aus alten Backups, jeder Posten im Beleg mit Begründung |
+| Vitest: Glücks-Streuung | 5/5 grün: Startwerte wie im Modell der Siegchance (3 bis 6 Personen), 640 simulierte Partien gleich starker Personen liegen im Schnitt so weit auseinander wie angenommen, typische Partien ohne eigene Daten, Worte im Beleg |
+| Vitest: Stirnrunde und Titelkarten | 6/6 grün: Standard an, Umstellen ändert weder Punkte noch Runden noch Elo, Spalte „Stirnrunde“, Hinweis unter „Daten“, Wizard-Fächer mit Narr, vier verschiedenen Zahlen von 1 bis 13 und Zauberer, Canasta mit Spielkarten |
 | Vitest: Szenen 4.0 | 16/16 grün: Einmarsch mit 2–6 Parteien (Namen, Geber, „VS“, „erste Partie“, Ablauf im Speicher), Pokale je Platz, Gravur, 14 verschiedene 3D-Bilder, Duell-Streifen und -Vergleich, Medaillen mit Gleichstand und „klein ist gut“, Rekordtafeln, Unterkante des Regals |
-| Vitest: Unit (Wizard, Canasta, Elo 3.1, Wilson, Bayes, WPA, Spielphasen, Zettel, I/O, Cross-Game, Profil, Formel-Lupe, Kurven ab 1500 und 50, Ligen) | 69/69 grün |
+| Vitest: Unit (Wizard, Canasta, Elo 4.0, Wilson, Bayes, WPA, Spielphasen, Zettel, I/O, Cross-Game, Profil, Formel-Lupe, Kurven ab 1500 und 50, Ligen) | 71/71 grün |
 | Vitest: Optik-Logik | 42/42 grün: Elo-Verläufe beginnen beim Startwert, Form ab 50, Ligen an den Grenzen, rollende Ziffern, Siegerehrung (Reihenfolge, Gleichstand, Aufstiege, Rekorde, Erfolge); neu in v3.0: Perspektive der Canasta-Bahn, Wurfbahn, Feuerwerk (Ablauf und Formen), Auflösungsstufen des Hintergrunds, Zeitpunkte beim Umdrehen der Karten, Zahlenformate |
 | Vitest: Abend-Rückblick | 8/8 grün: Elo über den Abend = Summe der Partien, Momente, Dauer, Abende mit einer Partie |
 | Vitest: Spielphasen | 29/29 grün: Einteilung für 3–20 Runden lückenlos; Phasenpunkte, Runden und Treffer ergeben die Partie; Σ Vorsprung = 0; Σ Siegchancen-Bewegung der Phasen = Bewegung je Partie; Phasen-Score am Tisch im Schnitt 50; Zufallsspanne; Erfolge, Rekord, CSV (Demo + 2 Fuzz-Sets) |
@@ -309,9 +345,8 @@ Diese Regeln waren direkt im veröffentlichten Artefakt ergänzt worden. Sie sin
 | Vitest: Partien verwalten | 12/12 grün: Nachtragen mit Datum, Weiterspielen, Wieder öffnen, Wolke im Backup, Spielabende, Erkennung des Claude-Speichers |
 | Vitest: Live-Abgleich | 20/20 grün: zwei Geräte, Konflikte, Ausfall und Wiederverbindung, zusammengeführte Listen |
 | Vitest: Siegwahrscheinlichkeit 2.0 | 14/14 grün: Sieganteile = Brute Force (40 Zufallsfälle inkl. Gleichstände), Faltung/Mischung erhalten Masse und Mittel, nur gültige Wizard-Punkte, Szenarien (letzte Runde +200 > 99,99 %), Ansagen deckeln die Runde, Tagesform-Schätzung erkennt echte Schwankung, Canasta exakt = Simulation (Ziel und Open End, ±3,5 pp), Kalibrierung auf simulierten Partien |
-| Vitest: Elo 2.0 | exakte Handbeispiele: weiches Ergebnis, Glickman-Beispiel σ 200 → 151,4, Pausen-Wachstum, P(vor) = 62,8 % bei 1600 ± 100 gegen 1500 ± 100; ohne Glücks-Streuung identisch mit klassischem Elo; Nullsumme für Wizard, Canasta und Combo; σ ∈ [σ_min, σ₀]; Combo = Wizard + Canasta; Prognosegüte auf allen 4 Wertungen; Münzwurf-Referenz exakt |
-| Vitest: Elo 3.1 sichtbar | 19/19 grün: Beleg-Posten = Änderung für jede Person jeder Partie (Spiel-Elo und Combo, Demo + 2 Fuzz-Sets), Grund-Nullsumme je Partie, Einspielphase (neu ×3, eingespielt ×1, monoton, begrenzt; Neuling bewegt sich stärker, Eingespielte nicht stärker als sonst; Einstellung aus ⇒ λ = 1 und exakte Nullsumme), Partner-Posten nur im Team, Elo-Quellen = Rating − Start, Einsatz-Reihenfolge (klar > knapp > knapp verloren > klar verloren), Break-even ergibt ±0, Elo-Kurven monoton, Live-Hochrechnung nullsummig und mit mehr gespielten Runden gedämpft |
-| Vitest: Elo 3.0 (Unit) | Gewicht 1/√(2(T − 1)) (zu dritt wie Elo 2.0), Beleg-Summe für Wizard zu viert und Canasta 2 gegen 2 mit ungleichem σ, Team-Anteil nach σ² mit exakter Nullsumme, Break-even ⇒ ΔElo = 0, Φ⁻¹ auf 1e-9 genau |
+| Vitest: Elo-Bausteine (Unit) | exakte Handbeispiele: Ergebnis-Wert aus Platz und Abstand, abgeschwächte Erwartung, Glickman-Beispiel σ 200 → 151,4 (auf die neue Skala gestreckt), Pausen-Wachstum, Prognosen symmetrisch und durch σ gedämpft, Gewicht 1/√(2(T − 1)), Team-Anteil nach σ²; Nullsumme für Wizard, Canasta und Combo; σ ∈ [σ_min, σ₀]; Combo = Wizard + Canasta; Prognosegüte auf allen 4 Wertungen; Münzwurf-Referenz exakt |
+| Vitest: Elo sichtbar | 19/19 grün: Beleg-Posten = Änderung für jede Person jeder Partie (Spiel-Elo und Combo, Demo + 2 Fuzz-Sets), Grund-Nullsumme je Partie, Einspielphase (neu ×3, eingespielt ×1, monoton, begrenzt; Neuling bewegt sich stärker, Eingespielte nicht stärker als sonst; Einstellung aus ⇒ λ = 1 und exakte Nullsumme), Partner-Posten nur im Team, Elo-Quellen = Rating − Start, Einsatz (klar > knapp > 0 > knapp verloren > klar verloren), Elo-Kurven monoton, Live-Hochrechnung nullsummig |
 | Vitest: Live-Übergänge Wolke, Bombe & Geber-Sperre | 18/18 grün: Sperre erst ab Runde 2 und nur in der Ansage, Wolke relativ zur ursprünglichen Ansage (inkl. Eigenschaftstest über 300 zufällige Korrekturen), Grenzen 0 und k, Σ Stiche ≤ k, Wertung mit korrigierter Ansage, Backup-Roundtrip eines offenen Drafts mit Wolke |
 | Vitest: Fuzz 500 Partien (Seed 1337 und Seeds 1–3) | grün |
 | Vitest: Formel-Lupe (79 Kennzahlen) | jede Formel- und Legendenzeile parst zu MathML; Worte, Beispiel und Lesehinweis vorhanden |
@@ -325,6 +360,8 @@ Diese Regeln waren direkt im veröffentlichten Artefakt ergänzt worden. Sie sin
 | End-to-End v1.5 (iPhone, iPad, Desktop) | 234 Prüfungen grün: neuer Spieler bekommt eine freie Farbe; Sitzordnung mit lesbaren Namen, „Erster Geber“ per Auswahl und „Auslosen“, Geber bleibt beim Umsortieren dieselbe Person, Live zeigt „Geber: Nora“; Live-Hochrechnung mit „×3,00“ für den Neuling und nullsummiger Grundänderung; Elo-Beleg mit Posten „Einspielphase ×3,00“ (Summe = Änderung) und ⓘ; Profil „Einspielphase: nächste Partie ×…“; Einstellung aus ⇒ kein Posten; CSV-Spalte `elo_learn_factor` ∈ [1; 3] (Neuling 3); keine ISO-Daten, Demo-Partien abends; Canasta-Hände-Tabelle ohne Scrollen, Endlabels „NO/GR“; Prognosegüte (4 Tabs) und Momentum mit Zufallsspanne; Kartentitel und ⓘ vollständig; kein NaN, kein Overflow, Tap-Ziele ≥ 44 px, 0 Konsolenfehler, 0 Netzanfragen. Ältere Suiten erneut grün: Elo 3.x 153/153, Elo 2.0-Ansichten 76/76, Siegchance, Wolke & Bombe |
 | End-to-End v1.6 (iPhone, iPad hoch und quer, Desktop) | 112 Prüfungen grün: Partie vom Zettel (33), Abgleich zweier Geräte inkl. Ausfall (11), Ladefehler (8), Wolke und Runden-Editor (12), Sprungleiste und Spielphasen (40), Partien und Spielabende verwalten (8). Ältere Suiten angepasst und erneut grün: Elo 3.x 153/153, v1.5 234/234, Elo-Ansichten 76/76, Siegchance, Wolke & Bombe |
 | Kategorien-Zeile (iPhone 390 und 360 px, iPad quer und hoch, Desktop) | 653 Messungen grün auf Analytics (Wizard, Canasta, Cross-Game), Profil und Verlauf: beim Scrollen und nach jedem Sprung liegt nichts über oder hinter den Namen, das Ziel steht direkt unter der Zeile, der aktive Name ist ganz zu sehen |
+| End-to-End v4.1 (iPhone, iPad, Desktop) | alle älteren Suiten an die neuen Bezeichnungen angepasst und erneut grün; neu: Beim Elo-Einsatz steht bei jedem Sieg ein Plus und bei jeder Niederlage ein Minus (Wizard, Canasta, Combo), nachgestellte knappe Partie zu dritt vor der letzten Runde (Erster mit Plus, Letzter mit Minus), Umstellen auf Stirnrunde samt Speichern, Fächer in sechs Bildschirmgrößen |
+| WebKitGTK 2.52, v4.1 | Startseite, „Neues Wizard-Spiel“, Einmarsch, Partie mit Elo-Beleg, Profil und Einstellungen ohne Fehlermeldung; Wechsel von der Kachel zur neuen Partie Bild für Bild |
 | End-to-End v4.0 | alle älteren Suiten auf der neuen Oberfläche erneut grün (iPhone, iPad, Desktop); Einmarsch in 7 Bildschirmgrößen mit 2–6 Personen, neue Szenen bei 360 px, mit reduzierter Bewegung, Kontrast, Ergebnisbild mit und ohne WebGL |
 | WebKitGTK 2.52, v4.0 | Einmarsch, Kategorien-Zeile samt Sprüngen, Ranglisten, Duelle, Rekordtafeln, Vitrine, Pokal, Siegerehrung und Verlauf ohne Fehlermeldung |
 | End-to-End v3.0 (iPhone, iPad, Desktop, mit Bewegung) | 219 Prüfungen grün (je 73): alles aus v2.0 auf der neuen Oberfläche, dazu Ergebnisbild aus der Report-Card, Startseite in Ruhe ohne lange Aufgaben, bei reduzierter Bewegung stehen alle fünf Bereiche still |
@@ -333,14 +370,15 @@ Diese Regeln waren direkt im veröffentlichten Artefakt ergänzt worden. Sie sin
 | End-to-End v2.0 (iPhone, iPad, Desktop, mit Bewegung) | 210 Prüfungen grün: jede Linie beginnt bei 1500 bzw. 50 (gemessen am gezeichneten Pfad); Siegerehrung startet nach einer Live-Partie, Überspringen, Wiederholen, Report, Ergebnisbild; schnelles Tippen quer durch Reiter und Umschalter (Abstände 5–220 ms), nichts bleibt hängen; Rückblick per Tippen, Tasten und von selbst; sechs Tischdesigns, gespeichert und nach dem Neuladen da; bei „Bewegung reduzieren“ steht alles still; 0 Konsolenfehler, 0 Netzanfragen. Ältere Suiten an die neue Oberfläche angepasst und erneut grün: v1.6 112/112, v1.5 234/234, Elo 3.x 153/153, Elo-Ansichten 85/85, Siegchance, Wolke & Bombe |
 | End-to-End Wolke & Bombe (iPhone 13 + iPad) | je 22 Prüfungen grün: Runde 1 ohne Sperre, Wolke +1 (Anzeige „0 → 1 ☁“, Wertung +30/+20/−10 in der Tabelle), Panel-Führung, Sperre „0 gesperrt“ in Runde 2, Bombe mit „· 1 ohne Gewinner“, „1 Stich(e) zu viel“ blockiert; 0 Konsolenfehler, 0 externe Requests, Tap-Targets ≥ 48 px |
 | End-to-End Siegchance 2.0 (iPhone 13 + iPad) | alle Prüfungen grün: Streifen erst ab Runde 2, reagiert auf die erste Ansage (▲▼ sichtbar), Karte „inkl. 1 von 3 Ansagen“ mit Verlauf, ⓘ mit 6+ MathML-Formeln, Canasta 4900 : 3000 → Rückstand 3 % (Demo-Hände) mit Verlauf; 0 Konsolenfehler, 0 Netzanfragen, Tap-Ziele ≥ 44 px |
-| Self-Test-Runner in der App | 69/69 Unit · 500-Partien-Fuzz in ca. 1 s, alle Invarianten erfüllt |
+| Self-Test-Runner in der App | 71/71 Unit · 500-Partien-Fuzz in ca. 1 s, alle Invarianten erfüllt |
 | Backup → Alles löschen → Restore → Reload | 36 Partien über IndexedDB erhalten |
 | CSV | Demo-Daten: `matches.csv` 133 Teilnahmen + Header (33 Spalten, neu `points_early`, `points_mid`, `points_late`), `rounds.csv` 1596 Zeilen + Header (29 Spalten, neu `phase`, `cloud`, `no_winner_tricks`, `estimated`); nach der E2E-Partie mit dem Neuling 136 bzw. 1599 Zeilen auf allen drei Geräten |
 
 ## Fuzz-Invarianten
-- Elo-Nullsumme der Grundänderung (Wizard, Canasta, Combo): max |Σ Grund-ΔElo| = 8,0·10⁻¹⁵ über 886 Wertungs-Partien; Lernfaktor λ ∈ [1; 3] (3452 Einträge in der Einspielphase).
-- Elo-Unsicherheit: σ ∈ [σ_min, σ₀] = [74,6; 200]. Combo-Elo zählt genau die Wizard- plus Canasta-Partien.
-- Elo-Beleg (inkl. Posten Einspielphase): 3810 Belege, max |Σ Posten − ΔElo| = 7,1·10⁻¹⁵; Rating − Start = Σ ΔElo bis auf 1,6·10⁻¹².
+- Elo-Nullsumme der Grundänderung (Wizard, Canasta, Combo): max |Σ Grund-ΔElo| = 2,1·10⁻¹⁴ über 886 Wertungs-Partien; Lernfaktor λ ∈ [1; 3] (3434 Einträge in der Einspielphase).
+- Platz vor Elo: Alleinige Erste gewinnen immer Elo, alleinige Letzte verlieren immer welche; 930 alleinige Siege, 0 Ausnahmen.
+- Elo-Unsicherheit: σ ∈ [σ_min, σ₀] = [139,5; 350]. Combo-Elo zählt genau die Wizard- plus Canasta-Partien.
+- Elo-Beleg (inkl. Posten Einspielphase): 3810 Belege, max |Σ Posten − ΔElo| = 1,4·10⁻¹⁴; Rating − Start = Σ ΔElo bis auf 1,4·10⁻¹².
 - Spielphasen zerlegen jede Partie restlos (175 Partien), 386 Bomben und 230 Wolken werden genau einmal gezählt.
 - Summenerhaltung bei Punkten, Siegen und Anatomie; Σ Stiche ≤ k je Runde (Bombe erlaubt einen Stich ohne Gewinner).
 - Win-Probability: Σ = 1, jeder Wert in [0, 1]; geprüft an 3484 Vektoren, max. Fehler 4,4·10⁻¹⁶.

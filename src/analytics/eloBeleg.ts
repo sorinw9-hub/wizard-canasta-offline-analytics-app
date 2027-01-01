@@ -1,11 +1,11 @@
 /**
- * Elo 3.0 sichtbar machen: Elo-Beleg je Partie (woraus sich ±Elo zusammensetzt), Elo-Quellen je Person
+ * Elo sichtbar machen: Elo-Beleg je Partie (woraus sich ±Elo zusammensetzt), Elo-Quellen je Person
  * (Summe der Beleg-Posten über alle Partien) und Elo-Einsatz vor einer Partie (was knapp/klar gewinnen
  * oder verlieren bringen würde – je nach Gegnern und Partner).
  * Pure functions auf `Prepared`.
  */
 import type { CanastaGame, Game } from '../domain/types';
-import { breakEvenMargin, eloGame, gameWeight, pairWeight, standing, type EloEntry, type EloParts, type EloResult, type SideState } from '../engine/elo';
+import { eloGame, gameWeight, pAhead, PLACE_SHARE, sideState, standing, type EloEntry, type EloParts, type EloResult, type SideState } from '../engine/elo';
 import { normInv, safeDiv } from '../engine/stats';
 import { cardsInRound } from '../engine/wizard';
 import { canastaPairLuck, wizardPairLuck } from '../engine/wpa';
@@ -18,7 +18,7 @@ export type BelegKey = 'win' | 'margin' | 'opp' | 'partner' | 'shareAdj' | 'boos
 export const BELEG_KEYS: readonly BelegKey[] = ['win', 'margin', 'opp', 'partner', 'shareAdj', 'boost'];
 
 export const BELEG_LABEL: Record<BelegKey, string> = {
-  win: 'Sieg / Niederlage',
+  win: 'Platz',
   margin: 'Abstand',
   opp: 'Gegnerstärke',
   partner: 'Partner',
@@ -28,10 +28,10 @@ export const BELEG_LABEL: Record<BelegKey, string> = {
 
 /** Kurze Erklärung je Posten (für Legenden und Hover) */
 export const BELEG_HINT: Record<BelegKey, string> = {
-  win: 'Jeder geschlagene Gegner zählt +½, jeder vor dir −½ (wie im klassischen Elo)',
-  margin: 'Knapper Sieg zählt weniger, knappe Niederlage kostet weniger – gemessen an der Glücks-Streuung der Partie',
-  opp: 'Gegen Stärkere gibt es mehr, gegen Schwächere weniger',
-  partner: 'Ein stärkerer Partner macht euch zum Favoriten – dann zählt ein Sieg weniger',
+  win: 'Zählt 70 %: Jeder Gegner hinter dir bringt gleich viel, jeder vor dir kostet gleich viel',
+  margin: 'Zählt bis zu 30 %: je klarer vorn oder hinten, desto mehr – gemessen an der Glücks-Streuung der Partie',
+  opp: 'Gegen Stärkere gibt es etwas mehr, gegen Schwächere etwas weniger – aber ein Sieg kostet nie Elo',
+  partner: 'Ein stärkerer Partner macht euch zum Favoriten – dann zählt ein Sieg etwas weniger',
   shareAdj: 'Wer unsicherer eingestuft ist, bekommt den größeren Teil des Team-Ergebnisses',
   boost: 'Neu oder lange Pause: Die Einstufung ist noch unsicher, deshalb zählt die Partie mehr – ganz neu dreifach, eingespielt normal',
 };
@@ -96,12 +96,15 @@ export interface EloBelegView {
 
 const sidesOf = (g: Game): string[][] => (g.type === 'wizard' ? g.seats.map((p) => [p]) : (g as CanastaGame).config.sides);
 
-/** Abstand einordnen: |Vorsprung| / σ_Paar */
+/**
+ * Abstand einordnen: |Vorsprung| / σ_Paar. „knapp“ heißt: eine einzige Runde oder Hand hätte es drehen können
+ * (Wizard zu dritt bis etwa 85 Punkte, Canasta bis etwa 1000); „klar“ ist mehr, als Kartenglück üblicherweise ausmacht.
+ */
 export function marginClass(margin: number, luck: number | undefined): string {
   if (margin === 0) return 'gleichauf';
   if (!luck) return margin > 0 ? 'Sieg' : 'Niederlage';
   const z = Math.abs(margin) / luck;
-  return z < 0.25 ? 'knapp' : z < 1 ? 'deutlich' : 'klar';
+  return z < 0.4 ? 'knapp' : z < 1 ? 'deutlich' : 'klar';
 }
 
 const fmtE = (x: number) => `${deNum(x * 100, 0)}\u00A0%`;
@@ -139,13 +142,11 @@ export function belegFromEntry(prep: Prepared, sides: readonly (readonly string[
   const lost = n - beaten - ties;
   const winDetail =
     n === 1
-      ? beaten
-        ? 'Sieg'
-        : lost
-          ? 'Niederlage'
-          : 'Gleichstand'
+      ? beaten || lost
+        ? `${beaten ? 'Sieg' : 'Niederlage'} · zählt immer gleich viel, egal wie knapp`
+        : 'Gleichstand · zählt für beide Seiten gleich'
       : `${beaten} von ${n} Gegnern hinter dir${ties ? ` · ${ties} gleichauf` : ''}`;
-  const luckTxt = b.luck ? `Glücks-Streuung dieser Partie ±${NB}${deNum(b.luck, 0)}` : 'ohne Glücks-Streuung: nur Sieg/Niederlage';
+  const luckTxt = b.luck ? `Glücks-Streuung dieser Partie ±${NB}${deNum(b.luck, 0)}` : 'ohne Glücks-Streuung: zählt wie ein klarer Abstand';
   const marginDetail =
     n === 1
       ? `${b.pairs[0]!.margin === 0 ? 'Gleichstand' : `${b.pairs[0]!.margin > 0 ? 'Vorsprung' : 'Rückstand'} ${deNum(Math.abs(b.pairs[0]!.margin), 0)} Punkte (${marginClass(b.pairs[0]!.margin, b.luck)})`} · ${luckTxt}`
@@ -172,12 +173,14 @@ export function belegFromEntry(prep: Prepared, sides: readonly (readonly string[
     ? ''
     : Math.abs(eAvg - e0) < 0.005
       ? `${partnerTxt} → Team Ø ${elo(b.sideR)} · etwa gleich stark wie du`
-      : `${partnerTxt} → Team Ø ${elo(b.sideR)} · Erwartung ${fmtE(eAvg)} statt ${fmtE(e0)} (Partner ${eAvg > e0 ? 'stärker' : 'schwächer'})`;
+      : fmtE(eAvg) === fmtE(e0)
+        ? `${partnerTxt} → Team Ø ${elo(b.sideR)} · Partner etwas ${eAvg > e0 ? 'stärker' : 'schwächer'}, Erwartung fast gleich`
+        : `${partnerTxt} → Team Ø ${elo(b.sideR)} · Erwartung ${fmtE(eAvg)} statt ${fmtE(e0)} (Partner ${eAvg > e0 ? 'stärker' : 'schwächer'})`;
   const eqShare = 1 / b.sideSize;
   const shareDetail = !partners.length
     ? ''
-    : Math.abs(b.share - eqShare) < 0.005
-      ? `${fmtE(b.share)} des Team-Ergebnisses · alle gleich sicher eingestuft`
+    : fmtE(b.share) === fmtE(eqShare)
+      ? `${fmtE(b.share)} des Team-Ergebnisses · alle etwa gleich sicher eingestuft`
       : `${fmtE(b.share)} des Team-Ergebnisses statt ${fmtE(eqShare)} · Unsicherheit σ${NB}${deNum(e.rdBefore, 0)} (${b.share > eqShare ? 'unsicherer eingestuft → lernt mehr' : 'sicherer eingestuft → lernt weniger'})`;
   const lines: BelegLine[] = [
     { key: 'win', label: BELEG_LABEL.win, value: b.win, detail: winDetail },
@@ -226,7 +229,7 @@ export function belegFromEntry(prep: Prepared, sides: readonly (readonly string[
   };
 }
 
-/** Einzeiler für Texte: „+6,5 Sieg · −3,1 Abstand · +1,2 Gegner …“ */
+/** Einzeiler für Texte: „+22,4 Platz · +3,1 Abstand · −1,2 Gegnerstärke …“ */
 export function belegShort(v: EloBelegView): string {
   return v.lines
     .filter((l) => Math.abs(l.value) >= 0.05)
@@ -246,28 +249,43 @@ export interface EloSources {
   perGame: Record<BelegKey, number>;
   /** Partien mit Partner (Canasta-Teams) */
   teamGames: number;
+  /** Duelle, in denen die Person vorn bzw. hinten lag, und wie klar im Schnitt (0 = hauchdünn, 1 = eindeutig) */
+  ahead: { n: number; clear: number };
+  behind: { n: number; clear: number };
 }
+
+const ZERO_SUMS: Record<BelegKey, number> = { win: 0, margin: 0, opp: 0, partner: 0, shareAdj: 0, boost: 0 };
 
 /** Summe der Beleg-Posten einer Person über alle Partien einer Wertung. */
 export function eloSources(res: EloResult, playerId: string): EloSources | null {
   const h = res.history.get(playerId);
   if (!h?.length) return null;
-  const sums: Record<BelegKey, number> = { win: 0, margin: 0, opp: 0, partner: 0, shareAdj: 0, boost: 0 };
+  const sums = { ...ZERO_SUMS };
+  const ahead = { n: 0, clear: 0 };
+  const behind = { n: 0, clear: 0 };
   let total = 0;
   let teamGames = 0;
   for (const e of h) {
     for (const k of BELEG_KEYS) sums[k] += e.parts[k];
     total += e.delta;
     if (e.parts.sideSize > 1) teamGames++;
+    for (const x of e.parts.pairs) {
+      const a = x.H === 1 ? ahead : x.H === 0 ? behind : null;
+      if (!a) continue;
+      a.n++;
+      a.clear += Math.abs(2 * x.M - 1);
+    }
   }
   const perGame = Object.fromEntries(BELEG_KEYS.map((k) => [k, sums[k] / h.length])) as Record<BelegKey, number>;
-  return { games: h.length, sums, total, perGame, teamGames };
+  return { games: h.length, sums, total, perGame, teamGames, ahead: { n: ahead.n, clear: safeDiv(ahead.clear, ahead.n) }, behind: { n: behind.n, clear: safeDiv(behind.clear, behind.n) } };
 }
 
 /* ======================================================================= Elo-Einsatz */
 
-/** „knapp“ = weiches Ergebnis 60 %, „klar“ = 90 % */
-export const STAKE_S = { close: 0.6, clear: 0.9 } as const;
+/** „knapp“ und „klar“: Punkt-Leistung Φ(Abstand / Glücks-Streuung) von 60 % bzw. 90 % */
+export const STAKE_PHI = { close: 0.6, clear: 0.9 } as const;
+/** Ergebnis-Wert dazu: 70 % Platz + 30 % Abstand */
+export const stakeValue = (k: keyof typeof STAKE_PHI): number => PLACE_SHARE + (1 - PLACE_SHARE) * STAKE_PHI[k];
 
 export interface StakeSetup {
   game: 'wizard' | 'canasta';
@@ -286,7 +304,7 @@ export function typicalPairLuck(prep: Prepared, setup: StakeSetup, parties: numb
       Array.from({ length: R }, (_, i) => cardsInRound(i)),
     );
   }
-  const hands = prep.canModel.avgHands * ((setup.target ?? 5000) / 5000);
+  const hands = prep.canHandsTo5000 * ((setup.target ?? 5000) / 5000);
   return canastaPairLuck(prep.canDiffSd, Math.max(2, hands));
 }
 
@@ -297,8 +315,8 @@ export interface StakeRow {
   members: { id: string; r: number; rd: number; winClose: number; winClear: number; lossClose: number; lossClear: number }[];
   /** Lernfaktor der Einspielphase dieser Partei (1 = eingespielt) */
   lambda: number;
-  /** Zwei Parteien: Vorsprung, ab dem diese Partei Elo gewinnt (negativ = schon eine knappe Niederlage reicht) */
-  breakEven: number | null;
+  /** Zwei Parteien: Chance dieser Partei laut Elo (0…1), sonst null */
+  chance: number | null;
 }
 
 export interface Stakes {
@@ -323,21 +341,18 @@ export function eloStakes(prep: Prepared, track: EloTrack, sides: readonly (read
   const res = trackResult(prep, track);
   const states = statesNow(res, sides, now);
   const luck = typicalPairLuck(prep, setup, sides.length);
-  const zClose = normInv(STAKE_S.close);
-  const zClear = normInv(STAKE_S.clear);
+  const zClose = normInv(STAKE_PHI.close);
+  const zClear = normInv(STAKE_PHI.clear);
   const marginClose = zClose * luck;
   const marginClear = zClear * luck;
+  const parties = states.map((m) => sideState(m, res.params));
   const at = (t: number, m: number) => eloGame(states, sides.map((_, u) => (u === t ? m : 0)), res.params, luck)[t]!;
   const rows: StakeRow[] = sides.map((side, t) => {
     const wc = at(t, marginClose);
     const wC = at(t, marginClear);
     const lc = at(t, -marginClose);
     const lC = at(t, -marginClear);
-    let breakEven: number | null = null;
-    if (sides.length === 2) {
-      const E = wc[0]!.parts.pairs[0]!.E;
-      breakEven = breakEvenMargin(E, luck);
-    }
+    const [me, other] = [parties[t]!, parties[1 - t]];
     return {
       sideIdx: t,
       playerIds: [...side],
@@ -351,7 +366,7 @@ export function eloStakes(prep: Prepared, track: EloTrack, sides: readonly (read
         lossClear: lC[i]!.delta,
       })),
       lambda: wc[0]?.parts.lambda ?? 1,
-      breakEven,
+      chance: sides.length === 2 && other ? pAhead(me.r, me.rd, other.r, other.rd) : null,
     };
   });
   return { luck, marginClose, marginClear, rows };
@@ -387,9 +402,6 @@ export function eloCurves(prep: Prepared, track: EloTrack, sides: readonly (read
   }
   return out;
 }
-
-/** Gewicht je Gegner als Text (für Hinweise) */
-export const pairWeightText = (K: number, T: number): string => `${deNum(K * pairWeight(T), 1)} je Gegner`;
 
 /* ======================================================================= Live: Elo, wenn jetzt Schluss wäre */
 

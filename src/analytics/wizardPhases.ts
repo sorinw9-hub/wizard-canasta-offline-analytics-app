@@ -98,7 +98,7 @@ export function gamePhases(d: WizardDerived, planned: number): GamePhaseResult[]
 
 /**
  * Phasen-Score je Sitz (0–1): Ø über alle Gegner von Φ(Punkteabstand in der Phase ÷ Glücks-Streuung dieser Runden).
- * ½ = gleichauf; zählt wie das Elo 3.1 auch, wie deutlich. Damit sind Early, Mid und Late direkt vergleichbar.
+ * ½ = gleichauf; zählt auch, wie deutlich (wie beim Abstand in der Elo). Damit sind Early, Mid und Late direkt vergleichbar.
  */
 export function phaseScores(res: GamePhaseResult, diff: WizardDiffModel): number[] {
   const n = res.points.length;

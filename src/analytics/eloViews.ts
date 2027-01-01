@@ -1,5 +1,5 @@
 /**
- * Sichten auf die Elo-3.0-Wertungen: Rangliste mit Unsicherheit, Matchup-Matrix, Siegchancen vor der Partie.
+ * Sichten auf die Elo-Wertungen: Rangliste mit Unsicherheit, Matchup-Matrix, Siegchancen vor der Partie.
  * Pure functions auf `Prepared` – unabhängig von Filtern (Elo läuft immer über alle Partien).
  */
 import { CI95, pAhead, pStronger, sideState, standing, winChances, type EloResult } from '../engine/elo';
@@ -126,7 +126,7 @@ export interface SideForecast {
 }
 
 /**
- * Siegchancen vor einer Partie (Elo 3.0, Luce-Modell). Für Canasta-Teams: Partei-Rating = Ø, σ = √(Ø σ²).
+ * Siegchancen vor einer Partie (Luce-Modell auf der Elo-Skala). Für Canasta-Teams: Partei-Rating = Ø, σ = √(Ø σ²).
  * Unbekannte Spieler starten mit Startwert und σ₀.
  */
 export function preGameForecast(prep: Prepared, track: 'wizard' | 'canasta', sides: readonly (readonly string[])[], now: number): SideForecast[] {

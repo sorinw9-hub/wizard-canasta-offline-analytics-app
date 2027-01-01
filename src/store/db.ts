@@ -1,3 +1,4 @@
+import { readSettings } from '../domain/settings';
 import { DB_NAME, DB_VERSION, DEFAULT_SETTINGS, type DataSnapshot, type Game, type GameSession, type Player, type Settings } from '../domain/types';
 
 type StoreName = 'players' | 'sessions' | 'games' | 'meta';
@@ -57,7 +58,7 @@ class IdbPersistence implements Persistence {
       req(tx.objectStore('games').getAll() as IDBRequest<Game[]>),
       req(tx.objectStore('meta').get('settings') as IDBRequest<{ key: string; value: Settings } | undefined>),
     ]);
-    return { players, sessions, games, settings: { ...DEFAULT_SETTINGS, ...(meta?.value ?? {}) } };
+    return { players, sessions, games, settings: readSettings(meta?.value) };
   }
   async put(store: Exclude<StoreName, 'meta'>, v: Player | GameSession | Game): Promise<void> {
     const tx = this.db.transaction(store, 'readwrite');

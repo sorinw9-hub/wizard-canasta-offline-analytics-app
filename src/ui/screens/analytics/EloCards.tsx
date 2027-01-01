@@ -107,7 +107,7 @@ export const ladderItems = (rows: readonly LadderEntry[], players: Map<string, P
   }));
 
 /**
- * Elo 3.1: Rangliste mit Unsicherheit + Matchup-Matrix (P(Zeile vor Spalte), P(wirklich stärker)).
+ * Elo 4.0: Rangliste mit Unsicherheit + Matchup-Matrix (P(Zeile vor Spalte), P(wirklich stärker)).
  */
 export function EloLadderCard({
   prep,

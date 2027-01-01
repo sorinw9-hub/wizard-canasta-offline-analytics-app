@@ -16,23 +16,26 @@ import { gamePhases, phaseRanges, phaseScores, rangesText } from '../analytics/w
 import { cardSum, deriveCanasta, emptySideDetail, meldThreshold, sideBreakdown, validateCanastaHand } from '../engine/canasta';
 import { generateDemo } from '../engine/demo';
 import {
-  breakEvenMargin,
-  computeClassicElo,
   computeRatings,
+  ELO_SCALE,
+  eloChance,
   eloGame,
   eloParams,
+  expectedResult,
   expectedSoft,
   gameWeight,
   glickoInfo,
   learnFactor,
   multiplayerEloDeltas,
+  OPP_SHARE,
   pairWeight,
-  softPair,
+  PLACE_SHARE,
   pAhead,
   pStronger,
   rdAfterGame,
   rdAfterPause,
-  softResult,
+  resultValue,
+  softPair,
   teamEloDeltas,
   winChances,
 } from '../engine/elo';
@@ -337,6 +340,7 @@ export const UNIT_TESTS: TestCase[] = [
     },
   },
   { group: 'Statistik', name: 'Normalverteilung Φ', fn: () => (near(normCdf(0), 0.5, 1e-7), near(normCdf(1.96), 0.9750021, 1e-6), near(normCdf(-1), 0.1586553, 1e-6)) },
+  { group: 'Statistik', name: 'Umkehrfunktion Φ⁻¹', fn: () => (near(normInv(0.975), 1.959963984540054, 1e-8), near(normInv(0.5), 0, 1e-12), near(normCdf(normInv(0.01)), 0.01, 1e-6)) },
 
   /* ---------------------------------------------------------------- Elo */
   { group: 'Elo', name: '2 Spieler, gleiches Rating: Sieger +16', fn: () => eq(multiplayerEloDeltas([1500, 1500], [10, 5], 32), [16, -16]) },
@@ -361,68 +365,95 @@ export const UNIT_TESTS: TestCase[] = [
   },
   {
     group: 'Elo',
-    name: 'Elo-Historie chronologisch, ohne σ_Paar: Duell = klassisches Elo mit K/√2',
+    name: 'Elo-Historie chronologisch; erster Sieg gegen gleich Starke: K/√2 · ½',
     fn: () => {
       const inputs = [
         { gameId: 'g2', t: 2, sides: [['a'], ['b']], sideScores: [1, 0] },
         { gameId: 'g1', t: 1, sides: [['a'], ['b']], sideScores: [1, 0] },
       ];
-      // ohne Einspielphase: exakt klassisches Elo mit K/√2
-      const r = computeRatings(inputs, eloParams(32, 1500, false));
-      eq(r.history.get('a')!.map((h) => h.gameId), ['g1', 'g2']);
-      const c = computeClassicElo(inputs, 32 / Math.SQRT2, 1500);
-      ok(c.ratings.get('a')! > 1511 && c.ratings.get('a')! < 1523);
-      near(r.ratings.get('a')!, c.ratings.get('a')!, 1e-9);
+      const r = computeRatings(inputs, eloParams(64, 1500, false));
+      const h = r.history.get('a')!;
+      eq(h.map((e) => e.gameId), ['g1', 'g2']);
+      near(h[0]!.delta, (64 / Math.SQRT2) * 0.5, 1e-9);
+      ok(h[1]!.delta > 0 && h[1]!.delta < h[0]!.delta, 'gegen den nun Schwächeren etwas weniger');
+      near(r.ratings.get('a')! + r.ratings.get('b')!, 3000, 1e-9);
     },
   },
   {
     group: 'Elo',
-    name: 'Weiches Ergebnis Φ(Δp/(√2σ)): Gleichstand ½, symmetrisch, Vorsprung zählt',
+    name: 'Ergebnis-Wert: 70 % Platz + 30 % Abstand, Gleichstand ½, knappster Sieg 0,85',
     fn: () => {
-      eq(softResult(80, 80, 50), 0.5);
-      near(softResult(120, 80, 50) + softResult(80, 120, 50), 1, 1e-7);
-      ok(softResult(85, 80, 50) < softResult(180, 80, 50), 'klarer Sieg > knapper Sieg');
-      ok(softResult(85, 80, 50) > 0.5 && softResult(500, 80, 50) > 0.99);
-      eq(softResult(3, 1), 1);
-      eq(softResult(1, 3, 0), 0);
-      // weiche Erwartung ist √2-mal flacher: 100 Punkte Vorsprung im Rating ⇒ E_soft = 1/(1+10^{−100/(400√2)})
-      near(expectedSoft(1600, 1500), 1 / (1 + Math.pow(10, -100 / (400 * Math.SQRT2))), 1e-12);
-      near(expectedSoft(1600, 1500) + expectedSoft(1500, 1600), 1, 1e-12);
-      // 2 gleich starke Spieler, Sieg mit 10 Punkten bei σ_Spiel = 50: ΔR = 32 · (Φ(10/(√2·50)) − ½)
-      const d = multiplayerEloDeltas([1500, 1500], [110, 100], 32, 50);
-      near(d[0]!, 32 * (normCdf(10 / (Math.SQRT2 * 50)) - 0.5), 1e-9);
-      ok(d[0]! > 1.5 && d[0]! < 2, `knapper Sieg bringt nur ${d[0]!.toFixed(2)}`);
+      eq(PLACE_SHARE, 0.7);
+      eq(resultValue(80, 80, 50), 0.5);
+      near(resultValue(120, 80, 50) + resultValue(80, 120, 50), 1, 1e-7);
+      near(resultValue(80.0001, 80, 50), 0.85, 1e-5);
+      near(resultValue(5000, 80, 50), 1, 1e-9);
+      eq(resultValue(3, 1), 1);
+      eq(resultValue(1, 3), 0);
+      ok(resultValue(85, 80, 50) < resultValue(180, 80, 50), 'klarer Sieg > knapper Sieg');
+      ok(resultValue(180, 80, 50) - resultValue(85, 80, 50) < 0.15, 'der Abstand macht höchstens 0,15 aus');
+      near(softPair(110, 100, 50), normCdf(0.2), 1e-9);
     },
   },
   {
     group: 'Elo',
-    name: 'Nullsumme mit Vorsprung (6 Spieler, Teams)',
+    name: 'Gegnerstärke abgeschwächt: Erwartung immer zwischen 17,5 % und 82,5 %',
     fn: () => {
-      const d = multiplayerEloDeltas([1400, 1550, 1610, 1500, 1500, 1720], [10, 30, 30, -5, 0, 12], 32, 25);
-      near(d.reduce((a, b) => a + b, 0), 0, 1e-9);
-      const u = teamEloDeltas([[1500, 1600, 1400], [1450]], [3200, 2400], 32, 900);
-      near(u.flat().reduce((a, b) => a + b, 0), 0, 1e-9);
+      near(eloChance(1500 + ELO_SCALE, 1500), 10 / 11, 1e-12);
+      near(expectedResult(1700, 1500), 0.5 + OPP_SHARE * (eloChance(1700, 1500) - 0.5), 1e-12);
+      near(expectedResult(1700, 1500) + expectedResult(1500, 1700), 1, 1e-12);
+      near(expectedResult(9000, 0), 0.825, 1e-3);
+      ok(expectedResult(99_999, 0) <= 0.825 && expectedResult(0, 99_999) >= 0.175);
+      ok(expectedResult(1700, 1500) < 0.57, '200 Elo Vorsprung: nur 56 % Erwartung');
+      near(expectedSoft(1600, 1500), 1 / (1 + Math.pow(10, -100 / (1200 * Math.SQRT2))), 1e-12);
     },
   },
   {
     group: 'Elo',
-    name: 'Unsicherheit σ: Glickman-Beispiel 200 → 151,4',
+    name: 'Wer allein gewinnt, gewinnt Elo; wer allein Letzter wird, verliert – auch hauchdünn als Favorit',
     fn: () => {
-      const info = glickoInfo(1500, [
-        { r: 1400, rd: 30 },
-        { r: 1550, rd: 100 },
-        { r: 1700, rd: 300 },
-      ]);
-      near(rdAfterGame(200, info), 151.4, 0.1);
+      const p = eloParams(64, 1500);
+      for (const gap of [0, 100, 400, 3000]) {
+        // Favorit gewinnt mit einem Punkt Vorsprung, der klare Außenseiter wird knapp Letzter
+        const d = eloGame([[{ r: 1500 + gap, rd: 150 }], [{ r: 1500, rd: 150 }], [{ r: 1500 - gap, rd: 150 }]], [202, 201, 200], p, 250);
+        ok(d[0]![0]!.delta > 0, `Erster +${gap}: ${d[0]![0]!.delta.toFixed(2)}`);
+        ok(d[2]![0]!.delta < 0, `Letzter −${gap}: ${d[2]![0]!.delta.toFixed(2)}`);
+        const team = eloGame([[{ r: 1500 + gap, rd: 150 }, { r: 1500, rd: 300 }], [{ r: 1500 - gap, rd: 150 }, { r: 1500, rd: 200 }]], [5005, 5000], p, 2200);
+        ok(team[0]!.every((x) => x.delta > 0) && team[1]!.every((x) => x.delta < 0), 'Team');
+      }
+      // Gleiches Ergebnis, 200 Elo mehr: der Sieg bringt noch über 80 %
+      const at = (r: number) => eloGame([[{ r, rd: p.rdMin }], [{ r: 1500, rd: p.rdMin }]], [300, 200], p, 250)[0]![0]!.delta;
+      ok(at(1700) > 0.8 * at(1500) && at(1700) < at(1500));
+      ok(at(1300) < 1.2 * at(1500) && at(1300) > at(1500));
+    },
+  },
+  {
+    group: 'Elo',
+    name: 'Nullsumme mit Vorsprung (6 Spieler, ungleiche Teams)',
+    fn: () => {
+      const p = eloParams(64, 1500, false);
+      const six = eloGame([1400, 1550, 1610, 1500, 1500, 1720].map((r) => [{ r, rd: 200 }]), [10, 30, 30, -5, 0, 12], p, 25);
+      near(six.flat().reduce((a, x) => a + x.delta, 0), 0, 1e-9);
+      const u = eloGame([[1500, 1600, 1400].map((r) => ({ r, rd: 200 })), [{ r: 1450, rd: 160 }]], [3200, 2400], p, 900);
+      near(u.flat().reduce((a, x) => a + x.delta, 0), 0, 1e-9);
+    },
+  },
+  {
+    group: 'Elo',
+    name: 'Unsicherheit σ: Glickman-Beispiel 200 → 151,4 (Skala ×1,75)',
+    fn: () => {
+      const at = (r: number, rd: number) => ({ r: 1500 + (r - 1500) * 1.75, rd: rd * 1.75 });
+      near(rdAfterGame(200 * 1.75, glickoInfo(1500, [at(1400, 30), at(1550, 100), at(1700, 300)])) / 1.75, 151.4, 0.1);
     },
   },
   {
     group: 'Elo',
     name: 'σ sinkt je Partie, wächst in Pausen, bleibt in [σ_min, σ₀]',
     fn: () => {
-      const p = eloParams(32, 1500);
-      near(p.rdMin, Math.sqrt(32 / (Math.LN10 / 400)), 1e-9);
-      const inputs = Array.from({ length: 60 }, (_, i) => ({ gameId: `g${i}`, t: i * 86_400_000, sides: [['a'], ['b'], ['c']], sideScores: [i % 3, (i + 1) % 3, (i + 2) % 3], luck: 2 }));
+      const p = eloParams(64, 1500);
+      near(p.rdMin, Math.sqrt(64 / (Math.LN10 / 700)), 1e-9);
+      eq(p.rd0, 350);
+      const inputs = Array.from({ length: 60 }, (_, i) => ({ gameId: `g${i}`, t: i * 86_400_000, sides: [['a'], ['b'], ['c']], sideScores: [i % 3, (i + 1) % 3, (i + 2) % 3], pairLuck: 2 }));
       const r = computeRatings(inputs, p);
       const h = r.history.get('a')!;
       ok(h.every((e, i) => i === 0 || e.rdAfter <= e.rdBefore + 1e-9), 'σ fällt monoton bei täglichem Spiel');
@@ -430,22 +461,22 @@ export const UNIT_TESTS: TestCase[] = [
       near(h[0]!.rdBefore, p.rd0, 1e-9);
       ok(h.at(-1)!.rdAfter < p.provisional, 'nach 60 Partien nicht mehr vorläufig');
       near(rdAfterPause(p.rdMin, 730, p), p.rd0, 1e-6);
-      ok(rdAfterPause(100, 30, p) > 100 && rdAfterPause(100, 30, p) < 110);
+      ok(rdAfterPause(175, 30, p) > 175 && rdAfterPause(175, 30, p) < 192);
     },
   },
   {
     group: 'Elo',
     name: 'Prognose: P(t vor u) symmetrisch, σ dämpft, Siegchancen Σ = 1',
     fn: () => {
-      eq(pAhead(1500, 100, 1500, 80), 0.5);
-      near(pAhead(1600, 90, 1500, 120) + pAhead(1500, 120, 1600, 90), 1, 1e-12);
-      ok(pAhead(1600, 80, 1500, 80) > pAhead(1600, 200, 1500, 200), 'unsichere Ratings → vorsichtigere Prognose');
-      ok(pAhead(1600, 80, 1500, 80) < 1 / (1 + Math.pow(10, -100 / 400)), 'σ dämpft gegenüber klassischem Elo');
-      near(pAhead(1600, 100, 1500, 100), 0.6284, 1e-4);
+      eq(pAhead(1500, 175, 1500, 140), 0.5);
+      near(pAhead(1700, 150, 1500, 220) + pAhead(1500, 220, 1700, 150), 1, 1e-12);
+      ok(pAhead(1700, 140, 1500, 140) > pAhead(1700, 350, 1500, 350), 'unsichere Ratings → vorsichtigere Prognose');
+      ok(pAhead(1700, 140, 1500, 140) < eloChance(1700, 1500), 'σ dämpft');
+      near(pAhead(1700, 175, 1500, 175), 0.5921, 1e-3);
       const w = winChances([
-        { r: 1600, rd: 90 },
-        { r: 1500, rd: 90 },
-        { r: 1450, rd: 150 },
+        { r: 1700, rd: 150 },
+        { r: 1500, rd: 150 },
+        { r: 1400, rd: 260 },
       ]);
       near(w.reduce((a, b) => a + b, 0), 1, 1e-12);
       ok(w[0]! > w[1]! && w[1]! > w[2]!);
@@ -462,49 +493,49 @@ export const UNIT_TESTS: TestCase[] = [
     group: 'Elo',
     name: 'Combo-Elo: eine Historie über beide Spiele',
     fn: () => {
-      const wiz = [{ gameId: 'w1', t: 1, sides: [['a'], ['b'], ['c']], sideScores: [100, 60, 20], luck: 60 }];
-      const can = [{ gameId: 'c1', t: 2, sides: [['a', 'c'], ['b', 'd']], sideScores: [5200, 4100], luck: 1500 }];
-      const r = computeRatings([...wiz, ...can], eloParams(32, 1500));
+      const wiz = [{ gameId: 'w1', t: 1, sides: [['a'], ['b'], ['c']], sideScores: [100, 60, 20], pairLuck: 60 }];
+      const can = [{ gameId: 'c1', t: 2, sides: [['a', 'c'], ['b', 'd']], sideScores: [5200, 4100], pairLuck: 1500 }];
+      const r = computeRatings([...wiz, ...can], eloParams(64, 1500));
       eq(r.history.get('a')!.map((h) => h.gameId), ['w1', 'c1']);
       eq(r.games.get('d'), 1);
       // Grundänderung je Partie Nullsumme (die Einspielphase skaliert je Partei)
       for (const pg of r.perGame.values()) near([...pg.values()].reduce((a, e) => a + e.delta - e.parts.boost, 0), 0, 1e-9);
-      const off = computeRatings([...wiz, ...can], eloParams(32, 1500, false));
+      const off = computeRatings([...wiz, ...can], eloParams(64, 1500, false));
       near([...off.gameSums.values()].reduce((a, b) => a + Math.abs(b), 0), 0, 1e-9);
     },
   },
 
   {
     group: 'Elo',
-    name: 'Elo 3.0: Gewicht je Gegner 1/√(2(T−1)), zu dritt wie Elo 2.0',
+    name: 'Gewicht je Gegner 1/√(2(T−1)), zu dritt ½',
     fn: () => {
       near(pairWeight(3), 0.5, 1e-12);
       near(pairWeight(2), 1 / Math.SQRT2, 1e-12);
       near(gameWeight(5), Math.sqrt(2), 1e-12);
       ok(gameWeight(6) > gameWeight(4) && gameWeight(4) > gameWeight(3) && gameWeight(3) > gameWeight(2), 'mehr Gegner zählen insgesamt mehr');
       ok(pairWeight(6) < pairWeight(3), '… aber jeder einzelne weniger');
-      const p = eloParams(32, 1500, false);
-      const st = [[{ r: 1500, rd: 120 }], [{ r: 1500, rd: 120 }], [{ r: 1500, rd: 120 }]];
+      const p = eloParams(64, 1500, false);
+      const st = [[{ r: 1500, rd: 210 }], [{ r: 1500, rd: 210 }], [{ r: 1500, rd: 210 }]];
       const d = eloGame(st, [300, 200, 100], p, 150);
-      near(d[0]![0]!.delta, 32 * 0.5 * (softPair(300, 200, 150) - 0.5 + softPair(300, 100, 150) - 0.5), 1e-9);
+      near(d[0]![0]!.delta, 64 * 0.5 * (resultValue(300, 200, 150) - 0.5 + resultValue(300, 100, 150) - 0.5), 1e-9);
       near(d.flat().reduce((a, x) => a + x.delta, 0), 0, 1e-9);
     },
   },
   {
     group: 'Elo',
-    name: 'Elo-Beleg: Sieg + Abstand + Gegner + Partner + Anteil + Einspielphase = Änderung',
+    name: 'Elo-Beleg: Platz + Abstand + Gegner + Partner + Anteil + Einspielphase = Änderung',
     fn: () => {
-      const p = eloParams(32, 1500);
-      const wiz = eloGame([[{ r: 1620, rd: 90 }], [{ r: 1480, rd: 140 }], [{ r: 1510, rd: 75 }], [{ r: 1390, rd: 200 }]], [410, 395, 120, -40], p, 380);
+      const p = eloParams(64, 1500);
+      const wiz = eloGame([[{ r: 1720, rd: 160 }], [{ r: 1480, rd: 240 }], [{ r: 1510, rd: 140 }], [{ r: 1290, rd: 350 }]], [410, 395, 120, -40], p, 380);
       const can = eloGame(
         [
           [
-            { r: 1650, rd: 80 },
-            { r: 1420, rd: 190 },
+            { r: 1650, rd: 140 },
+            { r: 1420, rd: 332 },
           ],
           [
-            { r: 1500, rd: 100 },
-            { r: 1520, rd: 100 },
+            { r: 1500, rd: 175 },
+            { r: 1520, rd: 175 },
           ],
         ],
         [5120, 3940],
@@ -518,15 +549,17 @@ export const UNIT_TESTS: TestCase[] = [
       }
       near(wiz.flat().reduce((a, x) => a + x.delta - x.parts.boost, 0), 0, 1e-9);
       near(can.flat().reduce((a, x) => a + x.delta - x.parts.boost, 0), 0, 1e-9);
-      // knapper Sieg (Platz 1 mit 15 Punkten Vorsprung): Abstand nimmt fast den ganzen Sieg-Anteil gegen Platz 2 zurück
+      // Platz 1: Platz und Abstand positiv, der Abstand höchstens 3/7 des Platzes; letzter Platz spiegelbildlich
       const top = wiz[0]![0]!.parts;
-      ok(top.win > 0 && top.margin < 0, 'Sieg positiv, Abstand-Korrektur negativ');
-      ok(top.opp < 0, 'Favorit: Gegnerstärke negativ');
-      // Canasta: unsicherer Partner (σ 190) bekommt den größeren Anteil, starker Spieler hat Partner-Effekt > 0 (schwächerer Partner)
+      const bottom = wiz[3]![0]!.parts;
+      ok(top.win > 0 && top.margin > 0 && top.margin < (top.win * 3) / 7, 'Platz vor Abstand');
+      ok(bottom.win < 0 && bottom.margin < 0 && bottom.margin > (bottom.win * 3) / 7, 'letzter Platz');
+      ok(top.opp < 0 && bottom.opp > 0, 'Favorit: Gegnerstärke negativ, Außenseiter: positiv');
+      // Canasta: unsicherer Partner (σ 332) bekommt den größeren Anteil, starker Spieler hat Partner-Effekt > 0 (schwächerer Partner)
       const [strong, newbie] = can[0]!;
       ok(newbie!.parts.share > 0.8 && strong!.parts.share < 0.2, `Anteile ${strong!.parts.share.toFixed(2)} / ${newbie!.parts.share.toFixed(2)}`);
       ok(strong!.parts.partner > 0 && newbie!.parts.partner < 0, 'Partner-Effekt: schwächerer Partner → Erwartung sinkt');
-      near(strong!.delta + newbie!.delta, strong!.parts.lambda * 2 * (32 / Math.SQRT2) * (softPair(5120, 3940, 2600) - expectedSoft(1535, 1510)), 1e-9);
+      near(strong!.delta + newbie!.delta, strong!.parts.lambda * 2 * (64 / Math.SQRT2) * (resultValue(5120, 3940, 2600) - expectedResult(1535, 1510)), 1e-9);
       ok(strong!.parts.lambda > 1 && strong!.parts.lambda === newbie!.parts.lambda, 'Team in der Einspielphase: ein Lernfaktor für beide');
     },
   },
@@ -534,7 +567,7 @@ export const UNIT_TESTS: TestCase[] = [
     group: 'Elo',
     name: 'Team-Anteil σ²: gleiche σ → halbe-halbe, Nullsumme bei ungleichen Teams',
     fn: () => {
-      const p = eloParams(32, 1500);
+      const p = eloParams(64, 1500);
       const eqT = eloGame(
         [
           [
@@ -560,12 +593,12 @@ export const UNIT_TESTS: TestCase[] = [
     group: 'Elo',
     name: 'Einspielphase: neu ×3, eingespielt ×1, Mitspieler unverändert',
     fn: () => {
-      const p = eloParams(32, 1500);
-      const off = eloParams(32, 1500, false);
+      const p = eloParams(64, 1500);
+      const off = eloParams(64, 1500, false);
       near(learnFactor(p.rd0, p), 3, 1e-12);
       eq(learnFactor(p.rdMin, p), 1);
       eq(learnFactor(p.rd0, off), 1);
-      ok(learnFactor(120, p) > learnFactor(100, p) && learnFactor(100, p) > 1, 'λ wächst mit der Unsicherheit');
+      ok(learnFactor(210, p) > learnFactor(175, p) && learnFactor(175, p) > 1, 'λ wächst mit der Unsicherheit');
       const st = [[{ r: 1500, rd: p.rd0 }], [{ r: 1500, rd: p.rdMin }], [{ r: 1500, rd: p.rdMin }]];
       const on3 = eloGame(st, [300, 200, 100], p, 200);
       const off3 = eloGame(st, [300, 200, 100], off, 200);
@@ -574,22 +607,6 @@ export const UNIT_TESTS: TestCase[] = [
       near(on3[0]![0]!.parts.boost, 2 * off3[0]![0]!.delta, 1e-9);
       // nach einem Jahr Pause wieder Faktor 2
       near(learnFactor(rdAfterPause(p.rdMin, 365, p), p), 2, 0.01);
-    },
-  },
-  {
-    group: 'Elo',
-    name: 'Break-even: ab diesem Vorsprung gewinnt man Elo (S = E)',
-    fn: () => {
-      near(normInv(0.975), 1.959963984540054, 1e-8);
-      near(normInv(0.5), 0, 1e-12);
-      near(normCdf(normInv(0.01)), 0.01, 1e-6);
-      const E = expectedSoft(1600, 1500);
-      const m = breakEvenMargin(E, 2400);
-      near(softPair(m, 0, 2400), E, 1e-6);
-      ok(m > 0, 'Favorit muss mit Abstand gewinnen');
-      const p = eloParams(32, 1500);
-      const at = eloGame([[{ r: 1600, rd: 90 }], [{ r: 1500, rd: 90 }]], [m, 0], p, 2400);
-      near(at[0]![0]!.delta, 0, 1e-3);
     },
   },
 
@@ -819,7 +836,7 @@ export const UNIT_TESTS: TestCase[] = [
     group: 'Verläufe',
     name: 'Ligen: Grenzen relativ zum Startwert',
     fn: () => {
-      eq([1429, 1430, 1479, 1480, 1529, 1530, 1579, 1580, 1639, 1640].map((r) => leagueOf(r, 1500).id), ['bronze', 'silber', 'silber', 'gold', 'gold', 'platin', 'platin', 'diamant', 'diamant', 'legende']);
+      eq([1299, 1300, 1449, 1450, 1599, 1600, 1749, 1750, 1899, 1900].map((r) => leagueOf(r, 1500).id), ['bronze', 'silber', 'silber', 'gold', 'gold', 'platin', 'platin', 'diamant', 'diamant', 'legende']);
       eq(leagueOf(1200, 1200).id, 'gold');
     },
   },

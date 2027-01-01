@@ -193,7 +193,7 @@ export function CrossExtrasCards({ bundle, players, eligibleIds, onDuel, openGam
               {fcType === 'combo'
                 ? 'Combo-Elo: eine einzige Wertung über Wizard und Canasta – hier bewertet auf denselben Paaren wie „Alle“. '
                 : ''}
-              Skill über 0: Die Elo-Wertung schlägt den Münzwurf. „vs. klassisches Elo“ über 0: Elo 3.1 (Abstand, Gegner, Partner, Einspielphase + Unsicherheit) sagt besser voraus als
+              Skill über 0: Die Elo-Wertung schlägt den Münzwurf. „vs. klassisches Elo“ über 0: Elo 4.0 (Platz, Abstand, Gegner, Partner, Einspielphase und Unsicherheit) sagt besser voraus als
               klassisches Sieg/Niederlage-Elo. Kartenspiele sind glückslastig – schon wenige Prozent sind ein echter Fortschritt.
             </p>
           </div>
