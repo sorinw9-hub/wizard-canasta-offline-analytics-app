@@ -1353,6 +1353,8 @@
     transition-delay: calc(var(--k) * 24ms);
     animation: fan-in 1100ms var(--ease-snap) calc(140ms + var(--k) * 55ms) backwards;
   }
+  /* Wizard-Karten: echtes Kartenmaß, Drehpunkt an derselben Stelle */
+  .fan-wiz { left: calc(256 * var(--s)); width: calc(100 * var(--s)); height: calc(155 * var(--s)); transform-origin: 50% 156.13%; }
   @keyframes fan-in { from { transform: rotate(-38deg) translateY(calc(120 * var(--s))); } }
   .fan-card {
     position: absolute;
@@ -1364,19 +1366,20 @@
     isolation: isolate;
     animation: riffle 8s ease-in-out calc(2.4s + var(--k) * 95ms) infinite;
   }
+  .fan-wiz .fan-card { border-radius: calc(5.5 * var(--s)); background-color: #0b0709; box-shadow: calc(-4 * var(--s)) calc(3 * var(--s)) calc(9 * var(--s)) rgb(8 4 26 / 0.5), 0 0 0 0.5px #000, inset 0 0 0 0.5px rgb(255 255 255 / 0.14); }
   /* Alle paar Sekunden läuft eine Welle durch das Blatt */
   @keyframes riffle { 0%, 13%, 100% { transform: none; } 5.500% { transform: translateY(-6.5%); } }
   .cover-canasta .fan { --fan: 8.5deg; }
-  .cover-wizard .fan { --fan: 10.5deg; }
+  .cover-wizard .fan { --fan: 8.6deg; }
   @media (hover: hover) {
     .cover-host:hover .fan { --fan: 14deg; }
     .cover-host:hover .cover-canasta .fan { --fan: 10.5deg; }
-    .cover-host:hover .cover-wizard .fan { --fan: 11.8deg; }
+    .cover-host:hover .cover-wizard .fan { --fan: 9.6deg; }
     .cover-host:hover .stage-art .cover-wizard .fan { --fan: 9.4deg; }
   }
   .cover-host:active .fan { --fan: 15deg; }
   .cover-host:active .cover-canasta .fan { --fan: 11.5deg; }
-  .cover-host:active .cover-wizard .fan { --fan: 12.2deg; }
+  .cover-host:active .cover-wizard .fan { --fan: 10deg; }
   .cover-host:active .stage-art .cover-wizard .fan { --fan: 9.8deg; }
   .cover-fan { position: absolute; inset: 0; transition: transform 700ms var(--ease-soft), opacity 420ms ease 120ms; }
   .cover[data-cards] .cover-fan { transform: translateY(70%); opacity: 0; }
@@ -1386,16 +1389,20 @@
   .stage-art .cover-fan { transform: translateX(calc(24 * var(--s))); }
   .stage-art .cover-canasta .cover-fan { transform: translateX(calc(52 * var(--s))); }
   /* Wizard: Die oberste Karte ist der Zauberer, sein Gesicht bleibt ganz im Bild */
+  .cover-wizard .cover-fan { transform-origin: calc(306 * var(--s)) calc(338 * var(--s)); }
   .cover-wizard .cover-fan,
-  .cover-art .cover-wizard .cover-fan { transform: translate(calc(-20 * var(--s)), calc(-20 * var(--s))); }
-  .stage-art .cover-wizard .cover-fan { transform: translate(calc(10 * var(--s)), calc(-12 * var(--s))); }
+  .cover-art .cover-wizard .cover-fan { transform: translate(calc(-28 * var(--s)), calc(-18 * var(--s))) scale(1.05); }
+  .stage-art .cover-wizard .cover-fan { transform: translate(calc(-5 * var(--s)), calc(-10 * var(--s))) scale(0.86); }
+  @media (min-width: 640px) { .stage-art .cover-wizard .cover-fan { transform: translate(calc(-46 * var(--s)), calc(-12 * var(--s))) scale(0.92); } }
+  @media (min-width: 1024px) { .stage-art .cover-wizard .cover-fan { transform: translate(calc(-10 * var(--s)), calc(-12 * var(--s))) scale(0.84); } }
+  @media (min-width: 1280px) { .stage-art .cover-wizard .cover-fan { transform: translate(calc(-34 * var(--s)), calc(-12 * var(--s))) scale(0.92); } }
   .stage-art .cover-wizard .fan { --fan: 8.4deg; }
-  .cover-band.cover-wizard:not([data-cards]) .cover-fan { transform: translateX(calc(-4 * var(--s))); }
-  @container (min-width: 560px) { .cover-band.cover-wizard:not([data-cards]) .cover-fan { transform: translate(calc(-4 * var(--s)), calc(-21 * var(--s))); } }
+  .cover-band.cover-wizard:not([data-cards]) .cover-fan { transform: translate(calc(-12 * var(--s)), calc(-8 * var(--s))) scale(0.95); }
+  @container (min-width: 560px) { .cover-band.cover-wizard:not([data-cards]) .cover-fan { transform: translate(calc(-12 * var(--s)), calc(-28 * var(--s))) scale(0.95); } }
   @container (min-width: 400px) {
     .cover-art .cover-fan { transform: translateX(calc(26 * var(--s))); }
     .cover-art .cover-canasta .cover-fan { transform: translateX(calc(34 * var(--s))); }
-    .cover-art .cover-wizard .cover-fan { transform: translate(calc(4 * var(--s)), calc(-10 * var(--s))); }
+    .cover-art .cover-wizard .cover-fan { transform: translate(calc(-12 * var(--s)), calc(-24 * var(--s))) scale(0.95); }
   }
   .twinkle { position: absolute; translate: -50% -50%; animation: twinkle 3400ms ease-in-out calc(600ms + var(--k) * 520ms) infinite both; }
   @keyframes twinkle { 0%, 100% { opacity: 0.9; transform: none; } 50% { opacity: 0.2; transform: scale(0.72) rotate(18deg); } }
@@ -1523,6 +1530,9 @@ html[data-vt="back"]::view-transition-old(page) { animation-name: vt-out-right; 
 html[data-vt="reveal"] { view-transition-name: root; }
 html[data-vt="reveal"]::view-transition-old(root), html[data-vt="reveal"]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 ::view-transition-group(hero-avatar), ::view-transition-group(hero-cover) { animation-duration: 560ms; animation-timing-function: var(--ease-snap); }
+/* Solange die neue Seite hereingleitet, reicht die Trefferfläche von „Zurück“ bis an seinen Endplatz */
+html[data-vt="forward"] .go-back { position: relative; }
+html[data-vt="forward"] .go-back::after { content: ''; position: absolute; inset: -6px -6px -6px -62px; }
 @keyframes vt-fade-out { to { opacity: 0; } }
 @keyframes vt-out-left { to { opacity: 0; transform: translateX(-36px); } }
 @keyframes vt-out-right { to { opacity: 0; transform: translateX(36px); } }

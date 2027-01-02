@@ -1,6 +1,29 @@
 # Stichwerk – Selbst-Audit
 
-Stand: 01.01.2027 (v4.1.1) · Build `dist/index.html` (eine Datei mit JS, CSS, Bildern und Schrift, 1,9 MB)
+Stand: 02.01.2027 (v4.2) · Build `dist/index.html` (eine Datei mit JS, CSS, Bildern und Schrift, 1,9 MB)
+
+## Neu in v4.2: Records und Wizard-Karten nach dem Vorbild der echten
+**Wunsch:** Bei jeder Person steht ganz oben ein Canasta-Record mit Siegen und Niederlagen, dazu für Wizard etwas Ähnliches, das Spielerzahl und Platz abbildet. Die Wizard-Karten sollen den echten sehr nahe kommen: W statt Z beim Zauberer, ein Narrenzeichen statt N. Rechnungen (Elo, Form, Siegchancen) sind unverändert.
+
+**Record (`analytics/records.ts`, `components/Record.tsx`):**
+- **Canasta:** Siege–Niederlagen der eigenen Partei. Nur der alleinige erste Platz ist ein Sieg, ein geteilter erster Platz ein Remis. Remis stehen nur dann als dritte Zahl dahinter, wenn es welche gab.
+- **Wizard:** Jede Partie ist ein Duell gegen jeden Mitspieler. Platz 1 zu fünft ist 4–0, Platz 3 zu fünft 2–2, Platz 2 zu dritt 1–1. 50 % sind damit an jedem Tisch genau die Mitte. Darunter zeigt eine Tabelle, wie oft welcher Platz zu dritt, zu viert, zu fünft und zu sechst herauskam.
+- **Wo er steht:** im Profil direkt unter dem Namen und an den Abschnitten Wizard und Canasta, in der Spielerliste, als erste Spalte beider Ranglisten, im Duell-Vergleich und beim Einmarsch (bei Teams der gemeinsame Record). In Analytics → Wizard gibt es dazu die Karte „Plätze nach Spielerzahl“.
+- **Eine Schreibweise:** Gegner-Bilanz und Head-to-Head-Matrix nannten die Remis bisher in der Mitte. Jetzt gilt überall Siege–Niederlagen(–Remis).
+
+**Wizard-Karten (`tools/wizard-karten`, `components/wizsigns.ts`):** Kartenmaß, schwarze Bänder mit rauer Kante, Name in Unziale, Zeichen in allen vier Ecken und ein Farbzeichen unter jeder Zahl folgen den echten Karten. Alle Figuren, Ziffern und Zeichen sind eigene Entwürfe, es ist kein Bild und kein Logo des Verlags übernommen.
+- **Bilder:** Jede Figur ist eine räumliche Szene aus Abstandsfeldern, im Shader beleuchtet und danach mit einem Pinselfilter übermalt (anisotroper Kuwahara-Filter und Pinselspur). `bauen.cjs` malt sie neu, das Ergebnis ist auf das Byte gleich (6 WebP, zusammen 122 kB).
+- **Zeichen:** W, Narrenkappe, Ziffern und die vier Farbzeichen entstehen aus Strichen einer Breitfeder (`zeichen.py`) und liegen als Pfade im Code. Die App schreibt damit auch die Trumpfkarte am Tisch und die Trumpfwahl.
+
+**Beim Prüfen gefunden und behoben:**
+1. **„Zurück“ direkt nach dem Öffnen ging verloren.** Die neue Seite gleitet 56 px herein, ein Tipp auf den Endplatz des Knopfs traf so lange ins Leere. Seine Trefferfläche reicht jetzt währenddessen bis dorthin, und ein Tipp während der Aufnahme des alten Bilds wird nachgeholt. Tipps bis 60 ms nach dem Wechsel gingen vorher in 55 von 56 Versuchen verloren. Jetzt war bei 1 von 192 die Seite nach einer Sekunde noch nicht gewechselt, sonst immer.
+2. **Gegner-Bilanz auf dem Handy.** Serien brachen auf vier Zeilen um; der Balken liegt jetzt unter dem Text.
+3. **Fächer auf der Startseite.** Die oberste Karte ragte bei einer laufenden Partie aus dem Bild. Lage und Größe sind je Breite neu gesetzt, der Rundenbalken endet vor den Karten.
+4. **Blasse Zeile im Profil.** „16 Partien · 9 Abende“ lag auf hellen Farben bei 3,1 : 1 Kontrast und ist jetzt weiß mit weichem Schatten.
+5. **Nur in WebKit: „2–2“ brach am Strich um.** Records und Bereiche wie „4–2“ bleiben in Texten und ⓘ-Erklärungen jetzt auf einer Zeile (`keepPairs`).
+6. **Lange Records liefen aus der Kachel.** „6–18–1“ war auf dem iPad hochkant und bei 320 px Breite zu breit. Die Zahl richtet sich jetzt nach der Kachelbreite, und beide Kacheln liegen auf einer Linie (54 Ansichten: 9 Profile, 6 Breiten ab 320 px).
+
+**Grenzen:** Der Wizard-Record zählt jeden Mitspieler gleich, unabhängig von dessen Elo; dafür gibt es die Elo selbst. Geprüft in Chromium und WebKitGTK, nicht auf echten Geräten.
 
 ## Neu in v4.1: Elo 4.0, echte Wizard-Karten, Stirnrunde
 **Wunsch:** Die Elo soll sich stärker bewegen, denn nach vielen Partien lagen alle noch eng beieinander. Die Elo-Unterschiede sollen weniger ausmachen, und der Platz soll mehr zählen als der Abstand. Auslöser war eine Partie, in der kurz vor Schluss der Erste Elo verloren und der Letzte gewonnen hätte. Dazu Wizard-Karten statt normaler Spielkarten auf der Startseite und die Stirnrunde als Standard.
@@ -23,7 +46,7 @@ Stand: 01.01.2027 (v4.1.1) · Build `dist/index.html` (eine Datei mit JS, CSS, B
 - **Preis:** Die Vorhersagen sind gleich gut, aber die Rangfolge in Wizard und Combo wird etwas langsamer richtig. Der knappe Sieg, der jetzt fast voll zählt, ist oft Glück.
 - Der Break-even-Abstand beim „Elo-Einsatz“ entfällt: Jeder Sieg bringt Elo.
 
-**Wizard-Karten (`components/art.tsx`, `tools/wizard-karten`):** Die Kachel „Wizard-Spiel“, die Bühne einer laufenden Partie und „Neues Wizard-Spiel“ zeigen sechs Karten: einen Narren, vier Zahlenkarten in Blau, Rot, Grün und Gelb und den Zauberer. Die Zahlen von 1 bis 13 werden bei jedem Öffnen neu ausgeteilt. Die sechs Figuren sind eigene Zeichnungen (SVG), vorab gerendert zu WebP (107 kB); `bauen.cjs` zeichnet sie neu. Canasta behält die normalen Karten.
+**Wizard-Karten (`components/art.tsx`, `tools/wizard-karten`):** Die Kachel „Wizard-Spiel“, die Bühne einer laufenden Partie und „Neues Wizard-Spiel“ zeigen sechs Karten: einen Narren, vier Zahlenkarten in Blau, Rot, Grün und Gelb und den Zauberer. Die Zahlen von 1 bis 13 werden bei jedem Öffnen neu ausgeteilt. Die sechs Figuren sind eigene Zeichnungen (SVG), vorab gerendert zu WebP (107 kB); `bauen.cjs` zeichnet sie neu (in v4.2 durch gemalte Karten ersetzt). Canasta behält die normalen Karten.
 
 **Stirnrunde:** Bei neuen Wizard-Partien ist „Runde 1 verdeckt“ an. In einer laufenden Partie lässt es sich im Menü umschalten, ältere Partien stellt „Daten“ mit einem Tipp um. Das ändert nur die Auswertung von Runde 1 (Spalte „Stirnrunde“), nicht Punkte, Elo oder Siegchancen.
 
@@ -331,12 +354,13 @@ Diese Regeln waren direkt im veröffentlichten Artefakt ergänzt worden. Sie sin
 | Prüfung | Ergebnis |
 |---|---|
 | TypeScript strict (`noUncheckedIndexedAccess`, `noUnused*`) | 0 Fehler |
-| Vitest gesamt | 480/480 grün (20 Dateien) |
+| Vitest gesamt | 496/496 grün (21 Dateien) |
+| Vitest: Records | 12/12 grün: Handbeispiele für 3 bis 6 Personen und Gleichstände, Canasta einzeln und im Team, Team-Record nur in genau dieser Besetzung, Canasta-Siege = Siege der übrigen Auswertungen, Reihenfolge beim Sortieren, Anzeige im Profil vor allen anderen Kennzahlen, Spielerliste; im Fuzz-Test dazu: gewonnene = verlorene Duelle über alle Personen, Plätze je Spielerzahl = Partien |
 | Vitest: Elo 4.0 | 12/12 grün: 3000 zufällige Partien mit Elo-Abständen bis 12 000 Punkte (alleiniger Erster gewinnt immer, alleiniger Letzter verliert immer, jeder Gegner hinter einem bringt Elo), Ausschlag eingespielter Spieler 25 bis 35 Elo, Spannweite gegen klassisches Elo, Umrechnung gespeicherter Lernraten auch aus alten Backups, jeder Posten im Beleg mit Begründung |
 | Vitest: Glücks-Streuung | 5/5 grün: Startwerte wie im Modell der Siegchance (3 bis 6 Personen), 640 simulierte Partien gleich starker Personen liegen im Schnitt so weit auseinander wie angenommen, typische Partien ohne eigene Daten, Worte im Beleg |
-| Vitest: Stirnrunde und Titelkarten | 6/6 grün: Standard an, Umstellen ändert weder Punkte noch Runden noch Elo, Spalte „Stirnrunde“, Hinweis unter „Daten“, Wizard-Fächer mit Narr, vier verschiedenen Zahlen von 1 bis 13 und Zauberer, Canasta mit Spielkarten |
+| Vitest: Stirnrunde und Titelkarten | 7/7 grün: Standard an, Umstellen ändert weder Punkte noch Runden noch Elo, Spalte „Stirnrunde“, Hinweis unter „Daten“, Wizard-Fächer mit Narrenkappe, je einer Zahl von 1 bis 13 in allen vier Farben und W, jedes Zeichen in allen vier Ecken, Canasta mit Spielkarten |
 | Vitest: Szenen 4.0 | 16/16 grün: Einmarsch mit 2–6 Parteien (Namen, Geber, „VS“, „erste Partie“, Ablauf im Speicher), Pokale je Platz, Gravur, 14 verschiedene 3D-Bilder, Duell-Streifen und -Vergleich, Medaillen mit Gleichstand und „klein ist gut“, Rekordtafeln, Unterkante des Regals |
-| Vitest: Unit (Wizard, Canasta, Elo 4.0, Wilson, Bayes, WPA, Spielphasen, Zettel, I/O, Cross-Game, Profil, Formel-Lupe, Kurven ab 1500 und 50, Ligen) | 71/71 grün |
+| Vitest: Unit (Wizard, Canasta, Elo 4.0, Wilson, Bayes, WPA, Spielphasen, Zettel, I/O, Cross-Game, Profil, Formel-Lupe, Kurven ab 1500 und 50, Ligen) | 72/72 grün |
 | Vitest: Optik-Logik | 42/42 grün: Elo-Verläufe beginnen beim Startwert, Form ab 50, Ligen an den Grenzen, rollende Ziffern, Siegerehrung (Reihenfolge, Gleichstand, Aufstiege, Rekorde, Erfolge); neu in v3.0: Perspektive der Canasta-Bahn, Wurfbahn, Feuerwerk (Ablauf und Formen), Auflösungsstufen des Hintergrunds, Zeitpunkte beim Umdrehen der Karten, Zahlenformate |
 | Vitest: Abend-Rückblick | 8/8 grün: Elo über den Abend = Summe der Partien, Momente, Dauer, Abende mit einer Partie |
 | Vitest: Spielphasen | 29/29 grün: Einteilung für 3–20 Runden lückenlos; Phasenpunkte, Runden und Treffer ergeben die Partie; Σ Vorsprung = 0; Σ Siegchancen-Bewegung der Phasen = Bewegung je Partie; Phasen-Score am Tisch im Schnitt 50; Zufallsspanne; Erfolge, Rekord, CSV (Demo + 2 Fuzz-Sets) |
@@ -349,7 +373,7 @@ Diese Regeln waren direkt im veröffentlichten Artefakt ergänzt worden. Sie sin
 | Vitest: Elo sichtbar | 19/19 grün: Beleg-Posten = Änderung für jede Person jeder Partie (Spiel-Elo und Combo, Demo + 2 Fuzz-Sets), Grund-Nullsumme je Partie, Einspielphase (neu ×3, eingespielt ×1, monoton, begrenzt; Neuling bewegt sich stärker, Eingespielte nicht stärker als sonst; Einstellung aus ⇒ λ = 1 und exakte Nullsumme), Partner-Posten nur im Team, Elo-Quellen = Rating − Start, Einsatz (klar > knapp > 0 > knapp verloren > klar verloren), Elo-Kurven monoton, Live-Hochrechnung nullsummig |
 | Vitest: Live-Übergänge Wolke, Bombe & Geber-Sperre | 18/18 grün: Sperre erst ab Runde 2 und nur in der Ansage, Wolke relativ zur ursprünglichen Ansage (inkl. Eigenschaftstest über 300 zufällige Korrekturen), Grenzen 0 und k, Σ Stiche ≤ k, Wertung mit korrigierter Ansage, Backup-Roundtrip eines offenen Drafts mit Wolke |
 | Vitest: Fuzz 500 Partien (Seed 1337 und Seeds 1–3) | grün |
-| Vitest: Formel-Lupe (79 Kennzahlen) | jede Formel- und Legendenzeile parst zu MathML; Worte, Beispiel und Lesehinweis vorhanden |
+| Vitest: Formel-Lupe (81 Kennzahlen) | jede Formel- und Legendenzeile parst zu MathML; Worte, Beispiel und Lesehinweis vorhanden |
 | Vitest: Cross-Game & Profil | exakte Handbeispiele (Abend-Cutoff, OLS, Allrounder, Momentum, Zufallsspanne ±52 pp aus der ⓘ-Erklärung) und Invarianten auf Demo + 2 Fuzz-Sets (Brier ∈ [0, 1], Zufallsspanne endlich und > 0 ab 2 Partien, Σ Bins = Paare, jede Partie genau einem Abend, Profile ohne NaN, Quoten in [0, 100], Seltenheit = Anteil der Gruppe) |
 | Vitest: SSR-Render-Smoke (leer, Demo, 2 Fuzz-Sets × alle Screens × 8 Filter × 3 Tabs, Report-Cards, Live-Screens, alle Spielerprofile, Wizard-Live mit Wolke/Bombe/Sperre) | kein Throw, kein `NaN`/`Infinity`/`undefined` |
 | Chromium offline (iPad 1180×820, iPhone 390×844) | 0 Konsolenfehler, 0 externe Requests, keine NaN-Attribute in SVG, keine überlappenden SVG-Labels, kein horizontaler Overflow, alle Tap-Targets ≥ 48 px (teils über unsichtbare Trefferfläche) |
@@ -361,6 +385,8 @@ Diese Regeln waren direkt im veröffentlichten Artefakt ergänzt worden. Sie sin
 | End-to-End v1.6 (iPhone, iPad hoch und quer, Desktop) | 112 Prüfungen grün: Partie vom Zettel (33), Abgleich zweier Geräte inkl. Ausfall (11), Ladefehler (8), Wolke und Runden-Editor (12), Sprungleiste und Spielphasen (40), Partien und Spielabende verwalten (8). Ältere Suiten angepasst und erneut grün: Elo 3.x 153/153, v1.5 234/234, Elo-Ansichten 76/76, Siegchance, Wolke & Bombe |
 | Kategorien-Zeile (iPhone 390 und 360 px, iPad quer und hoch, Desktop) | 653 Messungen grün auf Analytics (Wizard, Canasta, Cross-Game), Profil und Verlauf: beim Scrollen und nach jedem Sprung liegt nichts über oder hinter den Namen, das Ziel steht direkt unter der Zeile, der aktive Name ist ganz zu sehen |
 | End-to-End v4.1 (iPhone, iPad, Desktop) | alle älteren Suiten an die neuen Bezeichnungen angepasst und erneut grün; neu: Beim Elo-Einsatz steht bei jedem Sieg ein Plus und bei jeder Niederlage ein Minus (Wizard, Canasta, Combo), nachgestellte knappe Partie zu dritt vor der letzten Runde (Erster mit Plus, Letzter mit Minus), Umstellen auf Stirnrunde samt Speichern, Fächer in sechs Bildschirmgrößen |
+| End-to-End v4.2 (iPhone, iPad, Desktop) | alle älteren Suiten erneut grün; neu: früher Tipp auf „Zurück“ (192 Versuche unter Last), Profil in sechs Breiten ab 320 px, Einmarsch mit Records, Duell, Matrix und Gegner-Bilanz, Trumpfkarte und Trumpfwahl mit Farbzeichen, Selbsttest in der App |
+| WebKitGTK 2.52, v4.2 | Startseite, Spieler, Profil, Rangliste, Einmarsch und der Wechsel von der Kachel zur neuen Partie Bild für Bild ohne Fehlermeldung (390×844 und 1080×810) |
 | WebKitGTK 2.52, v4.1 | Startseite, „Neues Wizard-Spiel“, Einmarsch, Partie mit Elo-Beleg, Profil und Einstellungen ohne Fehlermeldung; Wechsel von der Kachel zur neuen Partie Bild für Bild |
 | End-to-End v4.0 | alle älteren Suiten auf der neuen Oberfläche erneut grün (iPhone, iPad, Desktop); Einmarsch in 7 Bildschirmgrößen mit 2–6 Personen, neue Szenen bei 360 px, mit reduzierter Bewegung, Kontrast, Ergebnisbild mit und ohne WebGL |
 | WebKitGTK 2.52, v4.0 | Einmarsch, Kategorien-Zeile samt Sprüngen, Ranglisten, Duelle, Rekordtafeln, Vitrine, Pokal, Siegerehrung und Verlauf ohne Fehlermeldung |

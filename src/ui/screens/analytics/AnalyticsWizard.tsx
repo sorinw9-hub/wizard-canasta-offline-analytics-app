@@ -14,12 +14,14 @@ import {
 } from '../../../analytics/wizardAnalytics';
 import { eloTimeline } from '../../../analytics/eloViews';
 import type { WizEntry } from '../../../analytics/prepare';
+import { playerRecords, recordRate, recordSort, tableName } from '../../../analytics/records';
 import { TRUMPS, type Trump } from '../../../domain/types';
 import { median } from '../../../engine/stats';
 import { keyRound, wpaFromSeries } from '../../../engine/wpa';
 import { DivergingBars, LineChart, ScatterChart, WinProbHistory, type LineSeries, type ScatterPoint } from '../../charts/charts';
 import { fmtAxis, TipRow } from '../../charts/core';
 import { Badge, Button, Card, cx, fmtDate, fmtInt, fmtNum, fmtPct, fmtSigned, Meter, fmtElo } from '../../components/ui';
+import { PlaceSlots, RecordNum } from '../../components/Record';
 import { PhaseCard } from '../../charts/phases';
 import { SpecialCard } from '../../charts/special';
 import { DataTable, eligible, PlayerChips, PlayerLabel, type Column, type SectionProps } from './shared';
@@ -123,6 +125,7 @@ function GameSelect({ entries, value, onChange, nameOf }: { entries: WizEntry[];
 export function AnalyticsWizard(p: SectionProps) {
   const wa = p.bundle.wizard;
   const rows = useMemo(() => eligible(wa.players, p.filters), [wa.players, p.filters]);
+  const records = useMemo(() => playerRecords(p.bundle.set), [p.bundle.set]);
   const player = (id: string) => p.players.get(id);
   const colorOf = (id: string) => player(id)?.color ?? '#64748B';
   const nameOf = (id: string) => player(id)?.name ?? '?';
@@ -233,8 +236,32 @@ export function AnalyticsWizard(p: SectionProps) {
     render: (r) => <PlayerLabel id={r.playerId} player={player(r.playerId)} n={r.games} />,
   };
 
+  const recOf = (r: WizardPlayerStats) => records.get(r.playerId)?.wizard;
+  const recordCol: Column<WizardPlayerStats> = { key: 'record', label: 'Record', info: 'recordWizard', sort: (r) => recordSort(recOf(r)), render: (r) => <RecordNum r={recOf(r)!} className="text-base text-ink" /> };
+  // Je Spielerzahl eine Spalte, darin ein Feld je möglichem Platz
+  const sizes = [...new Set(p.bundle.set.wizard.map((e) => e.g.seats.length))].sort((a, b) => a - b);
+  const placeCols: Column<WizardPlayerStats>[] = [
+    playerCol,
+    recordCol,
+    { key: 'rate', label: 'Quote', info: 'recordWizard', wideOnly: true, sort: (r) => recordRate(recOf(r)!), render: (r) => fmtPct(recordRate(recOf(r)!), 0) },
+    ...sizes.map<Column<WizardPlayerStats>>((n) => ({
+      key: `n${n}`,
+      label: tableName(n),
+      align: 'left',
+      sort: (r) => {
+        const t = recOf(r)?.tables.find((x) => x.n === n);
+        return t ? recordRate(t) : -1;
+      },
+      render: (r) => {
+        const t = recOf(r)?.tables.find((x) => x.n === n);
+        return t ? <PlaceSlots places={t.places} /> : <span className="text-dim">–</span>;
+      },
+    })),
+  ];
+
   const coreCols: Column<WizardPlayerStats>[] = [
     playerCol,
+    recordCol,
     {
       key: 'pl',
       label: bayes ? 'Platz-Score (adj.)' : 'Platz-Score',
@@ -485,6 +512,18 @@ export function AnalyticsWizard(p: SectionProps) {
           actions={bayes ? <Badge tone="wiz">Empirical Bayes</Badge> : undefined}
         >
           <DataTable rows={rows} columns={coreCols} rowKey={(r) => r.playerId} defaultSort={{ key: 'pl', dir: 'desc' }} rank={(r) => p.players.get(r.playerId)?.color} />
+        </Card>
+
+        {/* 1a. Plätze je Spielerzahl */}
+        <Card
+          className="md:col-span-2 xl:col-span-3"
+          title="Plätze nach Spielerzahl"
+          info="recordWizard"
+          n={wa.games}
+          subtitle="Je Tischgröße ein Feld pro Platz, links Platz 1 · Record = Duelle gegen jeden Mitspieler"
+          bodyClass="py-1"
+        >
+          <DataTable rows={rows} columns={placeCols} rowKey={(r) => r.playerId} defaultSort={{ key: 'record', dir: 'desc' }} rank={(r) => p.players.get(r.playerId)?.color} />
         </Card>
 
         {/* 1b. Early-, Mid- & Lategame */}

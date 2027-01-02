@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { H2HCell } from '../../analytics/crossAnalytics';
 import { count } from '../../analytics/format';
+import { playerRecords, recordRate, recordText } from '../../analytics/records';
 import type { Player } from '../../domain/types';
 import { pAhead, standing } from '../../engine/elo';
 import { pulse } from '../ambient';
@@ -121,7 +122,7 @@ const STREAK: Record<H2HCell['streak']['kind'], [string, string]> = { W: ['Sieg'
 function Tape({ cell, players }: { cell: H2HCell; players: Players }) {
   const { prep, bundle } = useCrossBundle();
   const rows = useMemo(() => {
-    type Row = { label: string; a: number | null; b: number | null; show: (v: number) => string };
+    type Row = { label: string; a: number | null; b: number | null; show: (v: number) => string; text?: [string, string] };
     const at = (res: typeof prep.eloCombo, id: string) => (res.history.has(id) ? standing(res, id, bundle.now) : null);
     const elo = (label: string, res: typeof prep.eloCombo): Row => ({ label, a: at(res, cell.a)?.r ?? null, b: at(res, cell.b)?.r ?? null, show: fmtElo });
     const [sa, sb] = [at(prep.eloCombo, cell.a), at(prep.eloCombo, cell.b)];
@@ -130,8 +131,15 @@ function Tape({ cell, players }: { cell: H2HCell; players: Players }) {
     const hit = (id: string) => bundle.wizard.players.find((x) => x.playerId === id)?.hit.rate ?? null;
     const perHand = (id: string) => bundle.canasta.players.find((x) => x.playerId === id)?.avgPerHand ?? null;
     const pct = (v: number) => fmtPct(v, 0);
+    const records = playerRecords(bundle.set);
+    const record = (label: string, type: 'wizard' | 'canasta'): Row => {
+      const [a, b] = [records.get(cell.a)?.[type], records.get(cell.b)?.[type]];
+      return { label, a: a ? recordRate(a) : null, b: b ? recordRate(b) : null, show: pct, text: a && b ? [recordText(a), recordText(b)] : undefined };
+    };
     return [
       { label: 'Chance laut Elo', a: p, b: p === null ? null : 100 - p, show: pct },
+      record('Wizard-Record', 'wizard'),
+      record('Canasta-Record', 'canasta'),
       elo('Combo-Elo', prep.eloCombo),
       elo('Wizard-Elo', prep.eloWizard),
       elo('Canasta-Elo', prep.eloCanasta),
@@ -149,7 +157,7 @@ function Tape({ cell, players }: { cell: H2HCell; players: Players }) {
   return (
     <div className="well px-3 py-1.5" role="table" aria-label="Direkter Vergleich">
       {rows.map((r) => {
-        const [ta, tb] = [r.show(r.a), r.show(r.b)];
+        const [ta, tb] = r.text ?? [r.show(r.a), r.show(r.b)];
         return (
           <div key={r.label} role="row" className="grid min-h-11 grid-cols-[4.75rem_minmax(0,1fr)_4.75rem] items-center border-t border-white/[0.055] first:border-t-0">
             {side(cell.a, ta, ta !== tb && r.a > r.b)}
@@ -174,7 +182,7 @@ export function H2HDetail({ cell, players, openGame }: { cell: H2HCell; players:
       <Tape cell={cell} players={players} />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Stat label="Gemeinsame Partien" value={fmtInt(cell.n)} info="h2h" n={cell.n} />
-        <Stat label="W-T-L" value={`${cell.w}-${cell.t}-${cell.l}`} sub={`Balance ${fmtSigned(cell.balance * 100, 0)} %`} tone={signTone(cell.balance)} />
+        <Stat label="Record" value={recordText(cell)} sub={`Balance ${fmtSigned(cell.balance * 100, 0)} %`} tone={signTone(cell.balance)} />
         <Stat label="Ø Diff. Wizard" value={cell.diffWizard.n ? fmtSigned(cell.diffWizard.avg, 1) : '–'} sub={`n=${cell.diffWizard.n}`} tone={cell.diffWizard.n ? signTone(cell.diffWizard.avg) : 'text-dim'} />
         <Stat label="Ø Diff. Canasta" value={cell.diffCanasta.n ? fmtSigned(cell.diffCanasta.avg, 0) : '–'} sub={`n=${cell.diffCanasta.n}`} tone={cell.diffCanasta.n ? signTone(cell.diffCanasta.avg) : 'text-dim'} />
       </div>

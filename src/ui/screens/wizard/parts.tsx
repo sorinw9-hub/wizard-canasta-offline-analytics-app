@@ -1,7 +1,7 @@
 /** Bausteine der Wizard-Eingabe: Zahlenleiste, Sitz-Zeile, Stiche-Stepper, Wolke, Trumpf. Der Tisch steht in Table.tsx. */
 import type { Player, Trump } from '../../../domain/types';
 import { wizardScore } from '../../../engine/wizard';
-import { STAR } from '../../components/art';
+import { ColorSign } from '../../components/art';
 import { Avatar, Badge, Button, cx, fmtSigned } from '../../components/ui';
 import { IconCheck, IconCloud, IconLock, IconMinus, IconPlus } from '../../components/icons';
 import { haptic } from '../../platform';
@@ -42,9 +42,13 @@ export function TrumpPicker({ value, onChange }: { value: Trump | null; onChange
               className={cx('flex h-10 w-7.5 items-center justify-center rounded-[7px] text-white transition-transform duration-500 ease-bounce', on ? '-translate-y-1 scale-110' : value ? 'opacity-45' : 'opacity-90')}
               style={{ background: `linear-gradient(160deg, color-mix(in oklab, ${c} 82%, white), ${c} 55%, color-mix(in oklab, ${c} 70%, black))`, boxShadow: on ? `0 0 0 2px #fff, 0 8px 18px -6px ${c}` : 'inset 0 1px 0 rgb(255 255 255 / 0.4), 0 3px 8px -3px #000' }}
             >
-              <svg viewBox="0 0 24 24" width={15} height={15} fill="currentColor" aria-hidden="true">
-                {t === 'none' ? <path d="M5 10.700h14v2.600H5z" /> : <path d={STAR} />}
-              </svg>
+              {t === 'none' ? (
+                <svg viewBox="0 0 24 24" width={15} height={15} fill="currentColor" aria-hidden="true">
+                  <path d="M5 10.700h14v2.600H5z" />
+                </svg>
+              ) : (
+                <ColorSign color={t} h={21} />
+              )}
             </span>
           </button>
         );

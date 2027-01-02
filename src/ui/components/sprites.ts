@@ -1,4 +1,4 @@
-/** Vorgerenderte Bilder: Krone, Liga-Wappen, Medaillen und Pokale (gezeichnet von `solid.ts`), Wizard-Karten (gezeichnet in `tools/wizard-karten`) */
+/** Vorgerenderte Bilder: Krone, Liga-Wappen, Medaillen und Pokale (gezeichnet von `solid.ts`), Wizard-Karten (gemalt in `tools/wizard-karten`) */
 import type { League } from '../../analytics/league';
 import type { Metal } from '../solid';
 import crown from '../../assets/3d/crown.webp';
@@ -26,6 +26,6 @@ export const CROWN_PIC = crown;
 export const CREST_PIC: Record<League['id'], string> = { bronze, silber, gold, platin, diamant, legende };
 export const MEDAL_PIC: Record<Metal, string> = { gold: mGold, silber: mSilber, bronze: mBronze, aus: mAus };
 export const CUP_PIC: Record<Exclude<Metal, 'aus'>, string> = { gold: pGold, silber: pSilber, bronze: pBronze };
-/** Wizard-Karten ohne Wert: Zauberer, Narr und die vier Farben. Die Zahl kommt als Schrift darüber. */
-export const WIZ_PIC = { Z: zauberer, N: narr, blue: blau, red: rot, yellow: gelb, green: gruen } as const;
+/** Gemälde der Wizard-Karten: Zauberer, Narr und die vier Farben. Die Eckzeichen (W, Narrenkappe, Zahl) kommen als Zeichnung darüber. */
+export const WIZ_PIC = { W: zauberer, N: narr, blue: blau, red: rot, yellow: gelb, green: gruen } as const;
 export type WizPic = keyof typeof WIZ_PIC;

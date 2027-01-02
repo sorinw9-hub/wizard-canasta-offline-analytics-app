@@ -81,7 +81,7 @@ describe('Einmarsch vor der Partie', () => {
     importSnapshot({ ...demo, players: [...demo.players, fresh] }, 'replace');
     const html = show({ ...wizGame(['neu', ids[0]!, ids[1]!], [], { rounds: 20 }), status: 'active' as const });
     expect(hits(text(html), /erste Partie/g)).toBe(1);
-    expect(hits(text(html), /Wizard-Elo \d{4}/g)).toBe(2);
+    expect(hits(text(html), /\d+–\d+(–\d+)? · Elo \d{4}/g)).toBe(2);
   });
 
   it('Ablauf: zeigen, einmal verabschieden, schließen; ein Import räumt auf', () => {
@@ -178,7 +178,7 @@ describe('Duelle', () => {
       const html = renderToString(<H2HDetail cell={c} players={players} openGame={() => {}} />);
       expect(html).not.toMatch(BAD);
       expect(hits(html, />(Sieg|Remis|Niederlage)<\/span><span class="ml-auto/g)).toBe(c.games.length);
-      expect(text(html)).toContain(`${c.w}-${c.t}-${c.l}`);
+      expect(text(html)).toContain(`${c.w}–${c.l}${c.t ? `–${c.t}` : ''}`);
     }
   });
 });

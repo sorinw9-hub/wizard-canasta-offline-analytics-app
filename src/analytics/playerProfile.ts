@@ -13,6 +13,7 @@ import { DEFAULT_FILTERS, type Filters, type TimeRange } from './filters';
 import { count as nOf, deNum, nightDay, sessionName } from './format';
 import type { AnalyticsBundle } from './index';
 import type { CanEntry, Prepared, WizEntry } from './prepare';
+import { playerRecords, type PlayerRecord } from './records';
 import { kBand, type WizardAnalytics, type WizardPlayerStats } from './wizardAnalytics';
 import { completePhases, phaseSub, plannedRounds, type PhaseAnalytics } from './wizardPhases';
 import type { SpecialPlayer } from './wizardSpecial';
@@ -127,6 +128,8 @@ export interface KBandRow {
 export interface PlayerProfile {
   playerId: string;
   games: ProfileGame[];
+  /** Bilanz: Canasta Siege–Niederlagen, Wizard geschlagene–bessere Gegner und Plätze je Spielerzahl */
+  record: PlayerRecord;
   totals: {
     games: number;
     wizard: number;
@@ -836,6 +839,7 @@ export function playerProfile(prep: Prepared, bundle: AnalyticsBundle, extras: C
   return {
     playerId,
     games,
+    record: playerRecords(bundle.set).get(playerId) ?? { canasta: null, wizard: null },
     totals: {
       games: n,
       wizard: games.filter((g) => g.type === 'wizard').length,

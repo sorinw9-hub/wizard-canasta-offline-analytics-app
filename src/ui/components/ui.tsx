@@ -640,7 +640,7 @@ export function FormulaExplainer({ k, n, extra }: { k: FormulaKey; n?: number; e
         </LupeHeading>
         <div className="flex flex-col gap-2 text-[15px] leading-relaxed text-ink/90">
           {f.words.split(/\n\s*\n/).map((para, i) => (
-            <p key={i}>{para}</p>
+            <p key={i}>{keepPairs(para)}</p>
           ))}
         </div>
       </section>
@@ -651,7 +651,7 @@ export function FormulaExplainer({ k, n, extra }: { k: FormulaKey; n?: number; e
               <LupeHeading icon="#" tone="text-pos">
                 Beispiel
               </LupeHeading>
-              <p className="text-sm leading-relaxed text-ink/90">{f.example}</p>
+              <p className="text-sm leading-relaxed text-ink/90">{keepPairs(f.example)}</p>
             </section>
           )}
           {f.read && (
@@ -659,7 +659,7 @@ export function FormulaExplainer({ k, n, extra }: { k: FormulaKey; n?: number; e
               <LupeHeading icon="→" tone="text-warn">
                 So liest du’s
               </LupeHeading>
-              <p className="text-sm leading-relaxed text-ink/90">{f.read}</p>
+              <p className="text-sm leading-relaxed text-ink/90">{keepPairs(f.read)}</p>
             </section>
           )}
         </div>
@@ -700,6 +700,18 @@ export function InfoTip({ k, n, extra }: { k: FormulaKey; n?: number; extra?: Re
 
 /* --------------------------------------------------------------- Stat */
 
+/** Records und Bereiche wie „4–2“ brechen nicht am Strich um */
+export const keepPairs = (text: string): ReactNode =>
+  text.split(/(\d+(?:–\d+)+)/).map((t, i) =>
+    i % 2 ? (
+      <span key={i} className="whitespace-nowrap">
+        {t}
+      </span>
+    ) : (
+      t
+    ),
+  );
+
 export function Stat({ label, value, sub, tone, info, n, className }: { label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: string; info?: FormulaKey; n?: number; className?: string }) {
   return (
     <div className={cx('well flex min-w-0 flex-col px-3.5 py-3', className)}>
@@ -708,7 +720,7 @@ export function Stat({ label, value, sub, tone, info, n, className }: { label: R
         {info && <InfoTip k={info} n={n} />}
       </div>
       <div className={cx('num truncate pt-1 text-[22px] leading-tight', tone ?? 'text-ink')}>{value}</div>
-      {sub && <div className="mt-0.5 line-clamp-2 text-xs text-muted tnum">{sub}</div>}
+      {sub && <div className="mt-0.5 line-clamp-2 text-xs text-muted tnum">{typeof sub === 'string' ? keepPairs(sub) : sub}</div>}
     </div>
   );
 }

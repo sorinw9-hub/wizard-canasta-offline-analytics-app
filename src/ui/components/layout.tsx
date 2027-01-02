@@ -89,7 +89,7 @@ export function Page({
       <header ref={head} className="page-head safe-top relative z-20 shrink-0">
         <div className="flex min-h-16 items-center gap-2 px-3 safe-x sm:px-5">
           {back && (
-            <IconButton label="Zurück" onClick={back} className="-ml-1">
+            <IconButton label="Zurück" onClick={back} className="go-back -ml-1">
               <IconChevronLeft />
             </IconButton>
           )}

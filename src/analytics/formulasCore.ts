@@ -55,6 +55,42 @@ export const CORE_FORMULAS = {
     example: '3 Siege in 10 Partien → 30 %, Intervall ≈ 11–60 %. 30 Siege in 100 Partien → ebenfalls 30 %, aber Intervall ≈ 22–40 %: gleiche Quote, viel genauer bestimmt.',
     read: 'Überlappen sich die Intervalle zweier Spieler stark, ist der Unterschied noch nicht belastbar. Die „faire“ Winrate hängt von der Tischgröße ab (zu viert 25 %, im Canasta-Duell 50 %) – lies den Wert immer in diesem Kontext.',
   },
+  recordCanasta: {
+    title: 'Canasta-Record',
+    math: [
+      String.raw`\text{Record} = W\text{–}L`,
+      String.raw`W = \sum_{g} [\,S_g > \max_j S_{j,g}\,]`,
+      String.raw`L = \sum_{g} [\,S_g < \max_j S_{j,g}\,]`,
+      String.raw`\text{Quote} = \frac{W + \frac{T}{2}}{W + L + T} \cdot 100\,\%`,
+    ],
+    where: [
+      [String.raw`W, L`, 'Siege und Niederlagen'],
+      [String.raw`S_g`, 'Endstand deiner Partei in Partie g'],
+      [String.raw`S_{j,g}`, 'Endstand der anderen Partei j'],
+      [String.raw`T`, 'Remis: Erster mit Gleichstand'],
+    ],
+    words:
+      'Die Bilanz wie im Sport: erst die Siege, dann die Niederlagen. Im Team zählt das Ergebnis der Partei für alle, die dazugehören. Spielen drei oder mehr Parteien einzeln, ist nur der alleinige erste Platz ein Sieg, alles dahinter eine Niederlage.\n\nEndet eine Partie an der Spitze mit Gleichstand, steht sie als Remis an dritter Stelle, zum Beispiel 4–2–1. In der Quote zählt ein Remis halb.',
+    example: '6 Partien: viermal gewonnen, zweimal verloren → 4–2, Quote 67 %.',
+    read: 'Mehr Siege als Niederlagen heißt positiver Record. Bei wenigen Partien steckt noch viel Kartenglück darin: 4–2 und 2–4 liegen nur zwei Partien auseinander.',
+  },
+  recordWizard: {
+    title: 'Wizard-Record',
+    math: [
+      String.raw`\text{Record} = \sum_{g} (N_g - p_g) \;\text{–}\; \sum_{g} (p_g - 1)`,
+      String.raw`\text{Quote} = \frac{\text{gewonnene Duelle}}{\sum_g (N_g - 1)} \cdot 100\,\%`,
+    ],
+    where: [
+      [String.raw`N_g`, 'Spielerzahl in Partie g'],
+      [String.raw`p_g`, 'dein Platz in Partie g'],
+      [String.raw`N_g - p_g`, 'Mitspieler hinter dir: gewonnene Duelle'],
+      [String.raw`p_g - 1`, 'Mitspieler vor dir: verlorene Duelle'],
+    ],
+    words:
+      'Wizard kennt mehr als Sieg und Niederlage, deshalb zählt jede Partie als Duell gegen jeden Mitspieler. Wer am Ende weniger Punkte hat als du, ist ein gewonnenes Duell, wer mehr hat, ein verlorenes. So stecken Platz und Spielerzahl zusammen in einem Record: Platz 2 zu fünft ist 3–1, Platz 2 zu dritt nur 1–1.\n\nDie Tabelle „Plätze nach Spielerzahl“ zeigt, wie oft du welchen Platz belegt hast, je Spielerzahl in einer eigenen Zeile. Haben zwei gleich viele Punkte, steht dieses Duell als Remis an dritter Stelle und zählt in der Quote halb.',
+    example: 'Platz 1 zu fünft (4–0), Platz 3 zu viert (1–2) und Platz 2 zu dritt (1–1) → zusammen 6–3, Quote 67 %.',
+    read: '50 % sind an jedem Tisch genau die Mitte, egal wie viele mitspielen. Der Record belohnt deshalb auch gute zweite Plätze. Wie oft du wirklich gewonnen hast, steht in der Spalte für Platz 1.',
+  },
   podium: {
     title: 'Podium-Quote',
     math: [
@@ -736,12 +772,12 @@ export const CORE_FORMULAS = {
     math: [String.raw`\text{Ergebnis} = \cases{W & \rho_A < \rho_B \\ T & \rho_A = \rho_B \\ L & \rho_A > \rho_B}`, String.raw`\mathrm{Balance} = \frac{W - L}{n}`],
     where: [
       [String.raw`\rho_A`, 'Rang von A in der gemeinsamen Partie'],
-      [String.raw`W,\ T,\ L`, 'Siege, Remis, Niederlagen von A gegen B'],
-      [String.raw`n`, 'gemeinsame Partien als Gegner (W + T + L)'],
+      [String.raw`W,\ L,\ T`, 'Siege, Niederlagen und Remis von A gegen B, in dieser Reihenfolge auch im Record'],
+      [String.raw`n`, 'gemeinsame Partien als Gegner (W + L + T)'],
     ],
     words:
       'Wie schneidest du im direkten Vergleich gegen einen bestimmten Mitspieler ab? Gezählt werden nur Partien, in denen ihr beide gegeneinander gespielt habt (Teamkollegen im Canasta zählen nicht). Wer in der Partie vor dem anderen landet, bekommt einen Sieg – unabhängig davon, ob er die Partie insgesamt gewonnen hat.\n\nDie Balance fasst die Bilanz in einer Zahl zwischen −100 % (immer dahinter) und +100 % (immer davor) zusammen.',
-    example: '10 gemeinsame Partien: 6 Siege, 1 Remis, 3 Niederlagen → Balance = (6 − 3)/10 = +30 %.',
+    example: '10 gemeinsame Partien: 6 Siege, 3 Niederlagen, 1 Remis → Record 6–3–1, Balance = (6 − 3)/10 = +30 %.',
     read: 'Im Detail stehen zusätzlich die Ø Punktedifferenz je Spiel und die aktuelle Serie. Wenige gemeinsame Partien (n < 5) sind kaum aussagekräftig.',
   },
   form: {

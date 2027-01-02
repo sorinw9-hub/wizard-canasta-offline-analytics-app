@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom';
 import { count } from '../../analytics/format';
 import { preGameForecast, trackResult } from '../../analytics/eloViews';
+import { playerRecords, recordText, teamRecord } from '../../analytics/records';
 import type { Game } from '../../domain/types';
 import { endKickoff, leaveKickoff, useStore } from '../../store/store';
 import { pulse, useCoverStage } from '../ambient';
@@ -45,6 +46,11 @@ export function Lineup({ game, out }: { game: Game; out: boolean }) {
     const res = trackResult(prep, game.type);
     const fc = preGameForecast(prep, game.type, sides, Date.now());
     return sides.map((ids, i) => (ids.some((id) => res.history.has(id)) ? fc[i]!.r : null));
+  }, [prep, game.type, sides]);
+  // Record im Team: nur Partien in genau dieser Besetzung
+  const records = useMemo(() => {
+    const all = playerRecords(prep);
+    return sides.map((ids) => (ids.length > 1 ? teamRecord(prep.canasta, ids) : all.get(ids[0]!)?.[game.type]));
   }, [prep, game.type, sides]);
   const n = sides.length;
   const dealer = game.seats[game.config.firstDealer];
@@ -139,7 +145,7 @@ export function Lineup({ game, out }: { game: Game; out: boolean }) {
                     ))}
                   </span>
                   <span className="kick-sub">
-                    <span className="whitespace-nowrap">{rated[i] === null ? 'erste Partie' : `${wiz ? 'Wizard' : 'Canasta'}-Elo ${fmtElo(rated[i]!)}`}</span>
+                    <span className="whitespace-nowrap">{rated[i] === null ? 'erste Partie' : `${records[i] ? `${recordText(records[i])} · ` : ''}Elo ${fmtElo(rated[i]!)}`}</span>
                     {dealer !== undefined && ids.includes(dealer) && (
                       <span className="inline-flex items-center gap-1.5">
                         <span className="dealer h-6 w-6">G</span>

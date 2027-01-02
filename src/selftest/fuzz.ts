@@ -16,6 +16,7 @@ import {
 import { computeAnalytics } from '../analytics';
 import { DEFAULT_FILTERS, type Filters } from '../analytics/filters';
 import { prepare, type Prepared } from '../analytics/prepare';
+import { playerRecords } from '../analytics/records';
 import { buildReportCard } from '../analytics/report';
 import { GAME_PHASES, gamePhases, PHASE_MIN_ROUNDS, plannedRounds, wizardPhases } from '../analytics/wizardPhases';
 import { wizardSpecial } from '../analytics/wizardSpecial';
@@ -296,7 +297,16 @@ function checkInvariants(prep: Prepared, snap: DataSnapshot, label: string, chec
     e.d.hands.forEach((h) => h.breakdown?.forEach((b, si) => b.total !== h.scores[si] && errs.push(`${e.g.id}: Breakdown ≠ Score`)));
     if (Math.abs(sum(e.d.winShares) - 1) > 1e-12) errs.push(`${e.g.id}: Σ Sieganteile ≠ 1`);
   }
-  checks.push({ name: `${label}: Summenerhaltung (Stiche, Punkte, Siege, Anatomie)`, ok: errs.length === 0, detail: errs.slice(0, 5).join('; ') || 'alle Summen konsistent' });
+  // Record: Jedes gewonnene Duell ist woanders ein verlorenes, und jede Partie steht genau einmal darin
+  const records = playerRecords(prep);
+  const wizRecs = [...records.values()].flatMap((r) => (r.wizard ? [r.wizard] : []));
+  if (sum(wizRecs.map((r) => r.w)) !== sum(wizRecs.map((r) => r.l))) errs.push('Record: gewonnene ≠ verlorene Duelle');
+  if (sum(wizRecs.map((r) => r.games)) !== sum(prep.wizard.map((e) => e.g.seats.length))) errs.push('Record: Wizard-Partien fehlen');
+  for (const [pid, { wizard, canasta }] of records) {
+    if (wizard && wizard.tables.some((t) => sum(t.places) !== t.games || t.w + t.l + t.t !== t.games * (t.n - 1))) errs.push(`${pid}: Plätze oder Duelle ≠ Partien`);
+    if (canasta && canasta.w + canasta.l + canasta.t !== canasta.games) errs.push(`${pid}: Canasta-Record ≠ Partien`);
+  }
+  checks.push({ name: `${label}: Summenerhaltung (Stiche, Punkte, Siege, Anatomie, Records)`, ok: errs.length === 0, detail: errs.slice(0, 5).join('; ') || 'alle Summen konsistent' });
 
   // Spielphasen: zerlegen jede Partie restlos, Vorsprung am Tisch 0, Siegchancen-Bewegung addiert sich auf
   const pe: string[] = [];

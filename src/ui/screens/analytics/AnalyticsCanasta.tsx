@@ -12,10 +12,12 @@ import {
 } from '../../../analytics/canastaAnalytics';
 import { eloTimeline } from '../../../analytics/eloViews';
 import { count } from '../../../analytics/format';
+import { playerRecords, recordSort, recordText, type Tally } from '../../../analytics/records';
 import { THRESHOLD_ZONES, type ThresholdZone } from '../../../engine/canasta';
 import type { Player } from '../../../domain/types';
 import { DivergingBars, Heatmap, LineChart, StackedHBar, type LineSeries } from '../../charts/charts';
 import { Avatar, Badge, Card, ConfBadge, Empty, fmtDate, fmtInt, fmtNum, fmtPct, fmtSigned, Meter, Segmented, Sheet, signTone, Stat, cx, fmtElo } from '../../components/ui';
+import { RecordNum } from '../../components/Record';
 import { DataTable, eligible, PlayerLabel, type Column, type SectionProps } from './shared';
 
 /** Validierte Palette in fester Reihenfolge (Score-Anatomie). */
@@ -56,6 +58,9 @@ function SubN({ n }: { n: number }) {
   return <span className="ml-1 text-2xs text-dim tnum">n={fmtInt(n)}</span>;
 }
 
+/** kleiner Record hinter einer Quote: sagt zugleich, aus wie vielen Partien */
+const SubRecord = ({ r }: { r: Tally }) => <span className="ml-1.5 text-2xs text-dim tnum">{recordText(r)}</span>;
+
 function RefButton({ r, openGame, format = fmtInt }: { r: ValueRef | null; openGame: (id: string) => void; format?: (v: number) => string }) {
   if (!r) return <span className="text-dim">–</span>;
   return (
@@ -95,12 +100,14 @@ export function AnalyticsCanasta(p: SectionProps) {
   const bayes = filters.bayes;
   const ranked = useMemo(() => eligible(can.players, filters), [can.players, filters]);
   const statOf = useMemo(() => new Map(can.players.map((x) => [x.playerId, x])), [can.players]);
+  const records = useMemo(() => playerRecords(bundle.set), [bundle.set]);
   const [bdMode, setBdMode] = useState<'hand' | 'total'>('hand');
   const [duoSel, setDuoSel] = useState<DuoStats | null>(null);
 
   /* ------------------------------------------------------------ Rangliste */
   const rankCols: Column<CanastaPlayerStats>[] = [
     { key: 'player', label: 'Spieler', render: (r) => <PlayerLabel id={r.playerId} player={players.get(r.playerId)} n={r.games} /> },
+    { key: 'record', label: 'Record', info: 'recordCanasta', render: (r) => <RecordNum r={records.get(r.playerId)!.canasta!} className="text-base" />, sort: (r) => recordSort(records.get(r.playerId)?.canasta) },
     {
       key: 'pl',
       label: bayes ? 'Platz-Score (Bayes)' : 'Platz-Score',
@@ -116,7 +123,6 @@ export function AnalyticsCanasta(p: SectionProps) {
       render: (r) => <RateCell value={bayes ? r.adj.winRate : r.winRate} ci={r.winCI} />,
       sort: (r) => (bayes ? r.adj.winRate : r.winRate),
     },
-    { key: 'wins', label: 'Siege', info: 'wins', render: (r) => winsText(r.wins), sort: (r) => r.wins },
     { key: 'games', label: 'Sp.', info: 'games', best: 'none', render: (r) => fmtInt(r.games), sort: (r) => r.games },
     {
       key: 'single',
@@ -125,7 +131,7 @@ export function AnalyticsCanasta(p: SectionProps) {
       render: (r) => (r.single.games ? (
         <>
           {fmtPct(r.single.rate)}
-          <SubN n={r.single.games} />
+          <SubRecord r={records.get(r.playerId)!.canasta!.single} />
         </>
       ) : (
         <span className="text-dim">–</span>
@@ -139,7 +145,7 @@ export function AnalyticsCanasta(p: SectionProps) {
       render: (r) => (r.team.games ? (
         <>
           {fmtPct(r.team.rate)}
-          <SubN n={r.team.games} />
+          <SubRecord r={records.get(r.playerId)!.canasta!.team} />
         </>
       ) : (
         <span className="text-dim">–</span>

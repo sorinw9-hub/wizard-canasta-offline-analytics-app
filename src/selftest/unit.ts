@@ -10,6 +10,7 @@ import { leagueOf } from '../analytics/league';
 import { ACHIEVEMENTS, groupAchievements, playerProfile, profileFilters } from '../analytics/playerProfile';
 import { texToMathML } from '../ui/mathml';
 import { prepare } from '../analytics/prepare';
+import { playerRecords, recordRate, recordText } from '../analytics/records';
 import { wizardAnalytics } from '../analytics/wizardAnalytics';
 import { comebackValues } from '../analytics/report';
 import { gamePhases, phaseRanges, phaseScores, rangesText } from '../analytics/wizardPhases';
@@ -858,6 +859,21 @@ export const UNIT_TESTS: TestCase[] = [
         ok(p.achievements.every((a) => a.progress >= 0 && a.progress <= 1 && (!a.unlocked || a.progress === 1)), `${pl.name}: Erfolgs-Fortschritt`);
       }
       eq(playerProfile(prep, b, b.extras, 'gibt-es-nicht', 5, ach), null);
+    },
+  },
+  {
+    group: 'Profil',
+    name: 'Record: Platz 1 von 5 = 4–0, Platz 3 von 4 = 1–2, geteilter Platz 2 von 3 = 0–1–1',
+    fn: () => {
+      // Endstände nach einer Runde: null angesagt und je Stich zehn Punkte weniger
+      const game = (seats: string[], tricks: number[], id: string) => wizGame(seats, [{ bids: seats.map(() => 0), tricks }], { rounds: 1 }, id, 1);
+      const games = [game(['a', 'b', 'c', 'd', 'e'], [0, 1, 2, 3, 4], 'w1'), game(['b', 'c', 'a', 'd'], [0, 1, 2, 3], 'w2'), game(['b', 'a', 'c'], [0, 1, 1], 'w3')];
+      const r = playerRecords(prepare({ players: [], sessions: [], games, settings: DEFAULT_SETTINGS }));
+      const a = r.get('a')!.wizard!;
+      eq(a.tables.map((t) => [t.n, recordText(t), t.places]), [[3, '0–1–1', [0, 1, 0]], [4, '1–2', [0, 0, 1, 0]], [5, '4–0', [1, 0, 0, 0, 0]]]);
+      eq(recordText(a), '5–3–1');
+      near(recordRate(a), (5.5 / 9) * 100, 1e-9);
+      eq(r.get('a')!.canasta, null);
     },
   },
   {

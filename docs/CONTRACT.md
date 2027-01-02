@@ -75,6 +75,12 @@
 * Sieganteil: `m` Spieler teilen Platz 1 → je `1/m` Sieg (Σ Siege pro Partie = 1).
 * **Normalisierter Platzierungs-Score:** `(N − rank) / (N − 1) · 100` (N = Anzahl Parteien).
 * Podium: `rank ≤ 3` (bei N ≤ 3 → `rank ≤ N − 1`, damit Podium ≠ „teilgenommen“).
+* **Record (`records.ts`):** überall als `W–L`, bei Remis `W–L–T` (Halbgeviertstrich). Quote `(W + T/2) / (W + L + T)`, sortiert nach
+  `W − L`, dann Quote.
+  * Canasta, je Partie: allein Erster = Sieg, geteilter Erster = Remis, sonst Niederlage. Im Team zählt das Ergebnis der Partei für alle
+    Mitglieder. Ein Team-Record gilt nur für genau diese Besetzung.
+  * Wizard, je Partie: ein Duell gegen jeden Mitspieler, also `W = N − p`, `L = p − 1` ohne Gleichstand; gleich viele Punkte = `T`.
+    Dazu je Spielerzahl, wie oft welcher Wettkampf-Platz herauskam (`tables[].places`). Σ W = Σ L über alle Personen.
 
 ## E. Statistik
 
@@ -244,7 +250,8 @@
 * **Bewegung (`motion.tsx`, `nav.ts`):** Federn als `linear()`-Kurven (soft, snap, bounce) mit Bézier-Ersatz. Ziffern rollen (`Num`), Zeilen
   tauschen sichtbar den Platz (`useFlip`), Linien zeichnen sich beim ersten Erscheinen.
   Seitenwechsel: Fotografiert wird nur der **alte** Stand, er gleitet als Bild hinaus; der neue ist sofort echt und bedienbar.
-  Tippt jemand, während das Bild entsteht, wird das Tippen auf Navigation und Umschalter nachgeholt. Karten fliegen zwischen
+  Tippt jemand, während das Bild entsteht, wird das Tippen auf Navigation, Umschalter und
+  (beim Öffnen einer Seite) „Zurück“ nachgeholt. Karten fliegen zwischen
   Album und Profil, Titelbilder zwischen Start und „Neue Partie“. Ein neues Tischdesign breitet sich als Kreis vom Antippunkt aus.
 * **Material (`backdrop.ts`, `ambient.tsx`):** Der Hintergrund ist ein Shader (WebGL, eine Fläche, ein Programm je Tischdesign): Seide,
   Samt, Filz, Nebel, Polarlicht, Marmor. Er folgt dem Licht der Seite und dem Finger und trägt Farbwellen (`pulse`), z. B. wenn ein Jeton

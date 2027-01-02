@@ -95,7 +95,9 @@ function leave(el: HTMLElement | null, dir: Dir, run: () => void, after?: (curre
     flushSync(run);
     clear = after?.(id === running);
   });
-  // Solange das Bild entsteht, landet jedes Tippen auf <html>. Auf Navigation und Umschalter wird es danach nachgeholt.
+  // Solange das Bild entsteht, landet jedes Tippen auf <html>. Auf Navigation und Umschalter wird es danach nachgeholt,
+  // auf „Zurück“ nur beim Öffnen einer Seite: Wer es doppelt antippt, soll nicht zwei Seiten zurückspringen.
+  const again = `nav button, [role="radio"]${dir === 'forward' ? ', .go-back' : ''}`;
   let missed: [number, number] | null = null;
   const note = (e: MouseEvent) => {
     if (e.target === root) missed = [e.clientX, e.clientY];
@@ -104,7 +106,7 @@ function leave(el: HTMLElement | null, dir: Dir, run: () => void, after?: (curre
   const quiet = () => undefined;
   t.ready.catch(quiet).then(() => {
     root.removeEventListener('click', note, true);
-    if (missed) document.elementFromPoint(...missed)?.closest<HTMLElement>('nav button, [role="radio"]')?.click();
+    if (missed) document.elementFromPoint(...missed)?.closest<HTMLElement>(again)?.click();
   });
   t.updateCallbackDone.catch(quiet);
   t.finished.catch(quiet).then(() => {

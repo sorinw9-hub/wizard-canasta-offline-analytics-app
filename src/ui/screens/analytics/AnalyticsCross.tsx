@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { DNA_AXES, FORM_MIN, FORM_START, type FormRow, type H2HCell } from '../../../analytics/crossAnalytics';
+import { recordText } from '../../../analytics/records';
 import type { Player } from '../../../domain/types';
 import { mean, shrink, wilson, type Interval } from '../../../engine/stats';
 import { useStore } from '../../../store/store';
@@ -308,7 +309,7 @@ export function AnalyticsCross(p: SectionProps) {
       </Card>
 
       {/* ---------------------------------------------------------------- H2H */}
-      <Card className="md:col-span-2" jump="Duelle" title="Head-to-Head-Matrix" info="h2h" n={h2hIds.length} subtitle="Zeile vs. Spalte · W-T-L nur aus gemeinsamen Partien als Gegner · antippen">
+      <Card className="md:col-span-2" jump="Duelle" title="Head-to-Head-Matrix" info="h2h" n={h2hIds.length} subtitle="Zeile gegen Spalte: Siege–Niederlagen, dahinter Remis · nur Partien als Gegner · antippen">
         {h2hIds.length >= 2 ? (
           <>
             <Heatmap
@@ -324,10 +325,10 @@ export function AnalyticsCross(p: SectionProps) {
               cols={h2hIds.map((id) => ({ id, label: <Avatar player={players.get(id)} size={24} /> }))}
               cell={(r, c) => {
                 const x = bundle.h2h.get(`${r}|${c}`);
-                return x && x.n ? { value: (x.balance * x.n) / (x.n + 3), text: `${x.w}-${x.t}-${x.l}`, sub: `n=${x.n}` } : null;
+                return x && x.n ? { value: (x.balance * x.n) / (x.n + 3), text: recordText(x), sub: `n=${x.n}` } : null;
               }}
               onCell={(r, c) => setH2hSel(bundle.h2h.get(`${r}|${c}`) ?? null)}
-              ariaLabel="Head-to-Head-Matrix: Sieg-Remis-Niederlage-Bilanz je Paarung aus Sicht der Zeile"
+              ariaLabel="Head-to-Head-Matrix: Siege–Niederlagen je Paarung aus Sicht der Zeile"
             />
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-dim">
               <span className="flex items-center gap-1">

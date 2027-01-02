@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { suggestInitials } from '../../domain/initials';
 import { eloLadder } from '../../analytics/eloViews';
+import { playerRecords, type Tally } from '../../analytics/records';
 import type { Player } from '../../domain/types';
 import { addPlayer, deletePlayer, EXTRA_COLORS, nextPlayerColor, PLAYER_COLORS, updatePlayer, useStore } from '../../store/store';
 import { Content, Page } from '../components/layout';
 import { Medal, Sunburst } from '../components/art';
 import { PlayerCard } from '../components/PlayerCard';
+import { RecordLine } from '../components/Record';
 import { Badge, Button, cx, Empty, fmtElo, fmtNum, IconButton, Segmented, Sheet, TextField, toast } from '../components/ui';
 import { IconCheck, IconEdit, IconFlame, IconPlus, IconTrash, IconUsers } from '../components/icons';
 import { useCrossBundle, usePlayerList } from '../hooks';
@@ -141,7 +143,7 @@ function Slot({
   elo: number | undefined;
   start: number;
   provisional: boolean;
-  tracks: { key: string; label: string; value: number; color: string }[];
+  tracks: { key: 'wizard' | 'canasta'; elo: number; rec: Tally }[];
   line: number[];
   wins: number;
   games: number;
@@ -170,13 +172,14 @@ function Slot({
             'noch keine Partie'
           )}
         </span>
-        <span className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted tnum">
-          {tracks.map((t) => (
-            <span key={t.key} className="inline-flex items-center gap-1" title={`${t.label}-Elo`}>
-              <span className="h-2 w-2 rounded-full" style={{ background: t.color }} />
-              {fmtElo(t.value)}
-            </span>
-          ))}
+        {tracks.length > 0 && (
+          <span className="mt-1.5 flex flex-col gap-1">
+            {tracks.map((t) => (
+              <RecordLine key={t.key} type={t.key} r={t.rec} elo={fmtElo(t.elo)} />
+            ))}
+          </span>
+        )}
+        <span className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted tnum">
           {medals > 0 && (
             <span className="inline-flex items-center gap-1" title={`${medals} ${medals === 1 ? 'Erfolg' : 'Erfolge'}`}>
               <Medal tier="gold" size={15}>
@@ -236,13 +239,17 @@ export function Players() {
   const gap = w >= 640 ? 24 : 16;
   const cols = w >= 1100 ? 6 : w >= 860 ? 5 : w >= 660 ? 4 : w >= 500 ? 3 : 2;
   const card = Math.floor(((w || 358) - gap * (cols - 1)) / cols);
+  const records = useMemo(() => playerRecords(bundle.set), [bundle]);
   const tracksOf = (id: string) =>
     (
       [
-        ['wizard', 'Wizard', prep.eloWizard, 'var(--color-wiz)'],
-        ['canasta', 'Canasta', prep.eloCanasta, 'var(--color-can)'],
+        ['wizard', prep.eloWizard],
+        ['canasta', prep.eloCanasta],
       ] as const
-    ).flatMap(([key, label, e, color]) => (e.history.has(id) ? [{ key, label, value: e.ratings.get(id)!, color }] : []));
+    ).flatMap(([key, e]) => {
+      const rec = records.get(id)?.[key];
+      return rec ? [{ key, elo: e.ratings.get(id)!, rec }] : [];
+    });
   return (
     <Page
       title="Spieler"

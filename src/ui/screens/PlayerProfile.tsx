@@ -4,6 +4,7 @@ import { DNA_AXES, FORM_MIN, FORM_START, type H2HCell } from '../../analytics/cr
 import { CURVE_MIN_NIGHTS, curveIsReal, curveLabel } from '../../analytics/crossExtras';
 import { rateDiffBand, wilson } from '../../engine/stats';
 import { count } from '../../analytics/format';
+import { recordText } from '../../analytics/records';
 import { playerProfile, type Achievement, type AchIcon, type PlayerProfile as Profile, type ProfileGame } from '../../analytics/playerProfile';
 import { K_ADJ_MIN, type KAdjResult } from '../../analytics/wizardAnalytics';
 import type { Player } from '../../domain/types';
@@ -21,6 +22,7 @@ import { EINSPIEL_SHOW, fmtLambda } from '../../analytics/eloBeleg';
 import { GameTile, LEAGUE_COLOR, Medal, medalTier, PlaceMedal, Rosette, seedOf, STAR, SUIT, Sunburst } from '../components/art';
 import { JumpBar } from '../components/JumpBar';
 import { LeagueBar, PlayerCard } from '../components/PlayerCard';
+import { RecordNum, RecordRow } from '../components/Record';
 import { glyph, Showcase, Solid } from '../components/Solid';
 import { Content, Page } from '../components/layout';
 import { Badge, Button, Card, cx, Empty, fmtDate, fmtInt, fmtNum, fmtPct, fmtSigned, InfoTip, Meter, Segmented, Sheet, signTone, Stat, fmtElo } from '../components/ui';
@@ -136,7 +138,7 @@ function SectionGrid({ children }: { children: ReactNode }) {
   return <div className={cx(WIDE, 'grid-bento')}>{children}</div>;
 }
 
-function SectionHeader({ icon, title, sub, tone, jump }: { icon: ReactNode; title: string; sub?: string; tone: string; jump: string }) {
+function SectionHeader({ icon, title, sub, tone, jump, aside }: { icon: ReactNode; title: string; sub?: string; tone: string; jump: string; aside?: ReactNode }) {
   return (
     <div data-jump={jump} className={cx('flex items-center gap-3 pt-2', WIDE)}>
       <span className={cx('flex h-9 w-9 items-center justify-center rounded-xl', tone)}>{icon}</span>
@@ -145,6 +147,7 @@ function SectionHeader({ icon, title, sub, tone, jump }: { icon: ReactNode; titl
         {sub && <p className="truncate text-xs text-dim">{sub}</p>}
       </div>
       <div className="ml-2 h-px flex-1 bg-gradient-to-r from-line2 to-transparent" />
+      {aside}
     </div>
   );
 }
@@ -158,7 +161,7 @@ function Aura({ player, x, y, r, wide }: { player: Player; x: number; y: number;
   // Goldener Schnitt statt Zufall: So klumpen die Zeichen nicht. Kartenzeichen nur rechts und nur mit Platz, nie hinter dem Namen.
   const pips = useMemo(() => {
     const k = (seedOf(player.id) % 97) / 97;
-    return Array.from({ length: 7 }, (_, i) => ({ d: PIPS[i % PIPS.length]!, x: 58 + ((k + i * 0.618) % 1) * 39, y: 7 + i * 7, r: 13 + ((k + i * 0.382) % 1) * 13 }));
+    return Array.from({ length: 7 }, (_, i) => ({ d: PIPS[i % PIPS.length]!, x: 58 + ((k + i * 0.618) % 1) * 39, y: 4 + i * 4.5, r: 13 + ((k + i * 0.382) % 1) * 13 }));
   }, [player.id]);
   return (
     <div ref={ref} className="absolute inset-0 -z-10 overflow-hidden" style={{ '--s': '1.4px' } as React.CSSProperties} aria-hidden="true">
@@ -210,9 +213,9 @@ function Hero({ player, p, start }: { player: Player; p: Profile; start: number 
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="display text-[clamp(26px,8.4vw,40px)] break-words sm:text-[56px]">{player.name}</h2>
-            <p className="mt-1.5 text-[13px] leading-snug text-white/80 tnum sm:text-base">
-              {fmtInt(t.games)} {t.games === 1 ? 'Partie' : 'Partien'} · {fmtInt(t.nights)} {t.nights === 1 ? 'Abend' : 'Abende'}
-              {t.firstT !== null && <span className="block sm:inline"><span className="hidden sm:inline"> · </span>seit {fmtDate(t.firstT)}</span>}
+            <p className="mt-1.5 text-[13px] leading-snug font-medium text-white tnum [text-shadow:0_0_12px_rgb(0_0_0/0.5),0_1px_2px_rgb(0_0_0/0.35)] sm:text-base">
+              {fmtInt(t.games)}&nbsp;{t.games === 1 ? 'Partie' : 'Partien'} · {fmtInt(t.nights)}&nbsp;{t.nights === 1 ? 'Abend' : 'Abende'}
+              {t.firstT !== null && <span className="block sm:inline"><span className="hidden sm:inline"> · </span>seit&nbsp;{fmtDate(t.firstT)}</span>}
             </p>
             {p.archetypes.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1.5">
@@ -230,8 +233,9 @@ function Hero({ player, p, start }: { player: Player; p: Profile; start: number 
             </span>
           )}
         </div>
+        {t.games > 0 && <RecordRow r={p.record} className="mt-4 sm:mt-5" />}
         {t.games > 0 && (
-          <div className="mt-5 grid gap-x-7 gap-y-4 rounded-3xl bg-black/35 p-4 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.12)] sm:grid-cols-[auto_auto_minmax(0,1fr)] sm:items-center sm:px-6 sm:py-5">
+          <div className="mt-2 grid gap-x-7 gap-y-4 rounded-3xl bg-black/35 p-4 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.12)] sm:grid-cols-[auto_auto_minmax(0,1fr)] sm:items-center sm:px-6 sm:py-5">
             <div className="flex items-center justify-around gap-6 sm:contents">
               <ScoreRing
                 value={t.placement}
@@ -702,7 +706,7 @@ function WizardBlock({ p, color, players }: { p: Profile; color: string; players
   const phases = p.phases.players.get(p.playerId);
   return (
     <>
-      <SectionHeader jump="Wizard" icon={<IconWand size={20} />} title="Wizard" sub={`${w.games} ${w.games === 1 ? 'Partie' : 'Partien'} · ${fmtInt(w.rounds)} Runden`} tone="bg-wiz/15 text-wizink" />
+      <SectionHeader jump="Wizard" icon={<IconWand size={20} />} title="Wizard" sub={`${w.games} ${w.games === 1 ? 'Partie' : 'Partien'} · ${fmtInt(w.rounds)} Runden`} tone="bg-wiz/15 text-wizink" aside={p.record.wizard && <RecordNum r={p.record.wizard} className="text-2xl" />} />
       <SectionGrid>
         <PhaseProfileCard className={WIDE} r={phases} table={p.phases.table} group={[...p.phases.players.values()]} />
         <Card className={TWO} title="Ansage-Profil" accent="wiz" n={w.rounds} subtitle={`Vergleich: Tisch-Schnitt ${fmtPct(g.hitRate, 1)} Hit-Rate`}>
@@ -820,7 +824,7 @@ function CanastaBlock({ p, players }: { p: Profile; players: Map<string, Player>
   const handBand = c.hands >= 2 ? (1.96 * c.sdPerHand) / Math.sqrt(c.hands) : Infinity;
   return (
     <>
-      <SectionHeader jump="Canasta" icon={<IconCards size={20} />} title="Canasta" sub={`${count(c.games, 'Partie', 'Partien')} · ${count(c.hands, 'Hand', 'Hände')}${c.detailedHands ? ` · ${fmtInt(c.detailedHands)} im Detail erfasst` : ''}`} tone="bg-can/15 text-can" />
+      <SectionHeader jump="Canasta" icon={<IconCards size={20} />} title="Canasta" sub={`${count(c.games, 'Partie', 'Partien')} · ${count(c.hands, 'Hand', 'Hände')}${c.detailedHands ? ` · ${fmtInt(c.detailedHands)} im Detail erfasst` : ''}`} tone="bg-can/15 text-can" aside={p.record.canasta && <RecordNum r={p.record.canasta} className="text-2xl" />} />
       <SectionGrid>
         <Card className={WIDE} title="Canasta-Profil" accent="can" n={c.hands} subtitle={`Vergleich: Tisch-Schnitt ${fmtNum(g.avgPerHand, 0)} Pkt. / Hand`}>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -832,7 +836,7 @@ function CanastaBlock({ p, players }: { p: Profile; players: Map<string, Player>
               info="perHand"
               n={c.hands}
             />
-            <Stat label="Einzel / Team" value={`${c.single.games ? fmtPct(c.single.rate, 0) : '–'} / ${c.team.games ? fmtPct(c.team.rate, 0) : '–'}`} sub={`${c.single.games} Einzel · ${c.team.games} Team`} info="winRate" n={c.games} />
+            <Stat label="Einzel / Team" value={`${c.single.games ? fmtPct(c.single.rate, 0) : '–'} / ${c.team.games ? fmtPct(c.team.rate, 0) : '–'}`} sub={[c.single.games && `Einzel ${recordText(p.record.canasta!.single)}`, c.team.games && `Team ${recordText(p.record.canasta!.team)}`].filter(Boolean).join(' · ')} info="recordCanasta" n={c.games} />
             <Stat label="Pace" value={c.pace.n ? fmtNum(c.pace.avg, 1) : '–'} sub={`Hände bis Ziel · n=${c.pace.n}`} info="pace" n={c.pace.n} />
             <Stat label="Negativ-Hände" value={fmtPct(c.negRate, 0)} sub="Hände unter null" info="negRate" n={c.hands} />
             {c.detailedHands > 0 && (
@@ -933,9 +937,7 @@ function OpponentHighlight({ label, tone, row, players, onOpen, icon }: { label:
         <span className="mt-0.5 block truncate text-base font-bold">{pl?.name ?? '?'}</span>
       </span>
       <span className="text-right">
-        <span className="block font-bold tnum">
-          {c.w}-{c.t}-{c.l}
-        </span>
+        <RecordNum r={c} className="block text-lg leading-tight" />
         <span className={cx('block text-xs tnum', tone === 'neg' ? 'text-neg' : 'text-pos')}>{fmtSigned(c.balance * 100, 0)} %</span>
       </span>
     </button>
@@ -964,19 +966,17 @@ function OpponentsCard({ p, players, onOpen }: { p: Profile; players: Map<string
               tabIndex={0}
               onClick={() => onOpen(c)}
               onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpen(c)}
-              className="press flex min-h-14 cursor-pointer items-center gap-3 py-1.5 hover:bg-raised/40"
+              className="press grid min-h-14 cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-2 py-2.5 hover:bg-raised/40 sm:grid-cols-[38%_minmax(0,1fr)_5rem_auto] sm:py-1.5"
             >
-              <span className="w-[38%] min-w-0">
+              <span className="min-w-0">
                 <PlayerLabel wrap id={o.id} player={players.get(o.id)} n={c.n} sub={`${count(c.n, 'Duell', 'Duelle')}${c.streak.len >= 2 ? ` · ${c.streak.len} ${c.streak.kind === 'W' ? 'Siege' : c.streak.kind === 'L' ? 'Niederlagen' : 'Remis'} in Folge` : ''}`} />
               </span>
-              <span className="flex h-3 flex-1 overflow-hidden rounded-full bg-neg/70" aria-hidden="true">
+              <span className="order-last col-span-full flex h-2 overflow-hidden rounded-full bg-neg/70 sm:order-none sm:col-span-1 sm:h-3" aria-hidden="true">
                 <span className="bar-grow h-full bg-pos" style={{ width: `${pctW}%` }} />
                 <span className="h-full bg-line2" style={{ width: `${pctT}%` }} />
               </span>
-              <span className="w-20 text-right">
-                <span className="block text-sm font-semibold tnum">
-                  {c.w}-{c.t}-{c.l}
-                </span>
+              <span className="text-right">
+                <RecordNum r={c} className="block text-[15px]" />
                 <span className={cx('block text-2xs tnum', c.n < 5 ? 'text-dim' : signTone(c.balance))}>{fmtSigned(c.balance * 100, 0)} %</span>
               </span>
               <IconChevronRight size={16} className="shrink-0 text-dim" />

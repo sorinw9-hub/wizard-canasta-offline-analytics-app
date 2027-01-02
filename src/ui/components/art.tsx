@@ -5,6 +5,7 @@ import { useParallax } from '../motion';
 import type { Metal } from '../solid';
 import { CREST_PIC, CROWN_PIC, MEDAL_PIC, WIZ_PIC, type WizPic } from './sprites';
 import { cx } from './ui';
+import { WIZ_SIGN, type WizSign } from './wizsigns';
 
 /* ------------------------------------------------------ Kartenfarben */
 
@@ -61,14 +62,14 @@ const at420 = (x: number, y: number) => ({ left: `calc(${x} * var(--s))`, top: `
 
 const Pip = ({ d, x, y, s, fill, opacity }: { d: string; x: number; y: number; s: number; fill: string; opacity?: number }) => <path d={d} fill={fill} opacity={opacity} transform={`translate(${x - 12 * s} ${y - 12 * s}) scale(${s})`} />;
 
-function FanCard({ i, n, className, children }: { i: number; n: number; className?: string; children: React.ReactNode }) {
+function FanCard({ i, n, wiz, className, children }: { i: number; n: number; wiz?: boolean; className?: string; children: React.ReactNode }) {
   return (
-    <span className="fan" style={{ '--i': i - (n - 1) / 2, '--k': i } as React.CSSProperties}>
+    <span className={cx('fan', wiz && 'fan-wiz')} style={{ '--i': i - (n - 1) / 2, '--k': i } as React.CSSProperties}>
       <span className={cx('fan-card', className)}>
-        <svg viewBox="0 0 86 160" className="absolute inset-0 h-full w-full">
+        <svg viewBox={wiz ? '0 0 100 155' : '0 0 86 160'} className="absolute inset-0 h-full w-full">
           {children}
         </svg>
-        <span className="face-gloss" style={{ opacity: 0.5 }} />
+        <span className="face-gloss" style={{ opacity: wiz ? 0.3 : 0.5 }} />
       </span>
     </span>
   );
@@ -94,8 +95,73 @@ function Face({ rank, d, fill }: { rank: string; d: string; fill: string }) {
 }
 
 const WIZ_COLORS = ['blue', 'red', 'yellow', 'green'] as const;
-/** Umriss der Werte je Karte */
-const WIZ_INK: Record<WizPic, string> = { Z: '#4a2cb8', N: '#a3195b', blue: '#0a2560', red: '#4a0612', yellow: '#5a3302', green: '#04301a' };
+/** Tinte der Eckzeichen je Karte: Fläche und Umriss. Zauberer und Narren sind weiß, Zahlen tragen ihre Farbe. */
+const WIZ_INK: Record<WizPic, readonly [string, string]> = { W: ['#fff', '#0d080b'], N: ['#fff', '#0d080b'], blue: ['#a9c6f7', '#153f86'], red: ['#ff8c7d', '#96101a'], yellow: ['#ffe894', '#94600a'], green: ['#9be8ab', '#0a6b35'] };
+
+/** Zeichen einer Ecke, mittig um x = 15: W, Narrenkappe oder Zahl mit dem Zeichen der Farbe darunter */
+function cornerSigns(pic: WizPic, rank: string): { sign: WizSign; x: number; y: number; s: number }[] {
+  if (pic === 'W' || pic === 'N') {
+    const s = pic === 'W' ? 0.168 : 0.186;
+    return [{ sign: pic, x: 15.6 - (WIZ_SIGN[pic][0] * s) / 2, y: 6.6, s }];
+  }
+  const s = 0.18;
+  const digits = [...rank] as WizSign[];
+  const w = digits.reduce((sum, c) => sum + WIZ_SIGN[c][0], -3 * (digits.length - 1)) * s;
+  // 6 und 9 tragen einen Punkt, der beim Ausrichten nicht mitzählt
+  const body = rank === '6' || rank === '9' ? 69 * s : w;
+  let x = Math.max(4.6, 14.5 - body / 2);
+  const row = digits.map((sign) => {
+    const at = { sign, x, y: 7.2, s };
+    x += (WIZ_SIGN[sign][0] - 3) * s;
+    return at;
+  });
+  return [...row, { sign: pic, x: Math.max(4.6, 14.5 - body / 2) + body / 2 - (WIZ_SIGN[pic][0] * 0.125) / 2, y: 30, s: 0.125 }];
+}
+
+/** Die vier Ecken einer Karte: oben rechts dasselbe noch einmal, unten steht alles auf dem Kopf */
+const CORNERS = ['', 'translate(70.5 0)', 'rotate(180 50 77.5)', 'translate(-70.5 0) rotate(180 50 77.5)'];
+
+/** Vorderseite einer Wizard-Karte ohne das Bild: die Eckzeichen mit Umriss und dunklem Schein */
+export function WizFace({ pic, rank }: { pic: WizPic; rank: string }) {
+  const id = useId();
+  const [fill, line] = WIZ_INK[pic];
+  const signs = cornerSigns(pic, rank);
+  const layer = (key: string, props: React.SVGProps<SVGGElement>) => (
+    <g key={key} {...props}>
+      {signs.map((_, i) => (
+        <use key={i} href={`#${id}${i}`} />
+      ))}
+    </g>
+  );
+  return (
+    <>
+      <defs>
+        {signs.map((c, i) => (
+          <path key={i} id={`${id}${i}`} d={WIZ_SIGN[c.sign][1]} transform={`translate(${c.x.toFixed(2)} ${c.y}) scale(${c.s})`} fillRule="evenodd" />
+        ))}
+        <g id={`${id}c`} strokeLinejoin="round">
+          {layer('far', { stroke: '#000', strokeOpacity: 0.3, strokeWidth: 44 })}
+          {layer('near', { stroke: '#000', strokeOpacity: 0.5, strokeWidth: 30 })}
+          {layer('line', { stroke: line, strokeWidth: 17 })}
+          {layer('fill', { fill })}
+        </g>
+      </defs>
+      {CORNERS.map((t, i) => (
+        <use key={i} href={`#${id}c`} transform={t || undefined} />
+      ))}
+    </>
+  );
+}
+
+/** Zeichen einer Wizard-Farbe, wie es auf den Karten unter der Zahl steht */
+export function ColorSign({ color, h, className }: { color: (typeof WIZ_COLORS)[number]; h: number; className?: string }) {
+  const [w, d] = WIZ_SIGN[color];
+  return (
+    <svg viewBox={`0 0 ${w} 100`} width={Math.round(w * h) / 100} height={h} fill="currentColor" aria-hidden="true" className={className}>
+      <path d={d} fillRule="evenodd" />
+    </svg>
+  );
+}
 
 /** Eine Hand Wizard: Narr, aus jeder Farbe eine Zahl von 1 bis 13, obenauf der Zauberer */
 function dealHand(): [WizPic, string][] {
@@ -105,19 +171,15 @@ function dealHand(): [WizPic, string][] {
     [colors[i], colors[j]] = [colors[j]!, colors[i]!];
   }
   const ranks = Array.from({ length: 13 }, (_, i) => i + 1);
-  return [['N', 'N'], ...colors.map<[WizPic, string]>((c) => [c, String(ranks.splice(Math.floor(Math.random() * ranks.length), 1)[0])]), ['Z', 'Z']];
+  return [['N', ''], ...colors.map<[WizPic, string]>((c) => [c, String(ranks.splice(Math.floor(Math.random() * ranks.length), 1)[0])]), ['W', '']];
 }
 
 /** Fächer aus Wizard-Karten; jedes Mal wird neu ausgeteilt */
 function WizardFan() {
   const [hand] = useState(dealHand);
   return hand.map(([pic, rank], i) => (
-    <FanCard key={pic} i={i} n={hand.length} className={printClass(`wiz-${pic}`, WIZ_PIC[pic], 'background')}>
-      {[15.5, 70.5].map((x) => (
-        <text key={x} x={x} y={rank.length > 1 ? 25 : 26.5} fontSize={rank.length > 1 ? 21.5 : 25.5} textAnchor="middle" fill="#fff" stroke={WIZ_INK[pic]} strokeWidth={4.2} strokeLinejoin="round" paintOrder="stroke" style={{ fontWeight: 850, fontStretch: rank.length > 1 ? '78%' : '92%' }}>
-          {rank}
-        </text>
-      ))}
+    <FanCard key={pic} wiz i={i} n={hand.length} className={printClass(`wiz-${pic}`, WIZ_PIC[pic], 'background')}>
+      <WizFace pic={pic} rank={rank} />
     </FanCard>
   ));
 }

@@ -8,7 +8,7 @@ import type { Player, Trump } from '../../../domain/types';
 import { tableState } from '../../../engine/wizard';
 import { pulse } from '../../ambient';
 import { useSize } from '../../charts/core';
-import { Crown, feltTile, Foil, printClass, Rosette, STAR } from '../../components/art';
+import { ColorSign, Crown, feltTile, Foil, printClass, Rosette, STAR } from '../../components/art';
 import { Avatar, cx, fmtInt, fmtProb, fmtSigned, tint } from '../../components/ui';
 import { arc, sparks } from '../../fly';
 import { calm, Num } from '../../motion';
@@ -160,9 +160,15 @@ function TrumpCard({ trump, height, sum, k, fresh, className, children }: { trum
             <span className="face-gloss" />
           </span>
           {[0, 1].map((i) => (
-            <svg key={i} viewBox="0 0 24 24" width={11 * u} height={11 * u} fill="#fff" className="absolute" style={{ [i ? 'right' : 'left']: 8.5 * u, [i ? 'bottom' : 'top']: 8.5 * u, opacity: 0.95 }} aria-hidden="true">
-              {shown === 'none' ? <path d="M5 10.500h14v3H5z" /> : <path d={STAR} />}
-            </svg>
+            <span key={i} className="absolute flex" style={{ [i ? 'right' : 'left']: 8.5 * u, [i ? 'bottom' : 'top']: 8.5 * u, opacity: 0.95, rotate: i ? '180deg' : undefined }} aria-hidden="true">
+              {shown && shown !== 'none' ? (
+                <ColorSign color={shown} h={17 * u} />
+              ) : (
+                <svg viewBox="0 0 24 24" width={11 * u} height={11 * u} fill="#fff">
+                  <path d={shown === 'none' ? 'M5 10.500h14v3H5z' : STAR} />
+                </svg>
+              )}
+            </span>
           ))}
           <span className="relative flex h-full flex-col items-center justify-center text-center" style={{ paddingTop: 5 * u }}>
             <span className="font-semibold whitespace-nowrap text-white/90" style={{ fontSize: Math.max(11, 9.6 * u) }}>

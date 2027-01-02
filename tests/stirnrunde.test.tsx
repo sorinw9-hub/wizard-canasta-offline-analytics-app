@@ -8,6 +8,7 @@ import { DEFAULT_CANASTA_BONUSES, DEFAULT_SETTINGS, type WizardGame } from '../s
 import { deriveWizard } from '../src/engine/wizard';
 import { wizGame } from '../src/selftest/unit';
 import { createCanastaGame, getGame, getState, importSnapshot, setStirnrunde } from '../src/store/store';
+import { WIZ_SIGN } from '../src/ui/components/wizsigns';
 import { Cover, SUIT } from '../src/ui/components/art';
 import { NewGame } from '../src/ui/screens/NewGame';
 import { Settings } from '../src/ui/screens/Settings';
@@ -83,21 +84,35 @@ describe('Stirnrunde', () => {
 
 describe('Titelbild der Spiele', () => {
   it('Wizard zeigt Narr, vier Zahlen von 1 bis 13 und Zauberer, aber kein Herz, Pik, Karo oder Kreuz', () => {
+    const signOf = new Map<string, string>(Object.entries(WIZ_SIGN).map(([k, [, d]]) => [d, k]));
     const seen = new Set<string>();
     for (let i = 0; i < 40; i++) {
       const html = renderToString(<Cover type="wizard" />);
-      const marks = [...html.matchAll(/<text[^>]*>([^<]+)<\/text>/g)].map((m) => m[1]!);
-      // Jeder Wert steht links und rechts oben
-      const hand = marks.filter((_, k) => k % 2 === 0);
-      expect(marks.filter((_, k) => k % 2 === 1)).toEqual(hand);
-      expect([hand.length, hand[0], hand[5]]).toEqual([6, 'N', 'Z']);
-      const nums = hand.slice(1, 5).map(Number);
+      const hand = [...html.matchAll(/<svg viewBox="0 0 100 155".*?<\/svg>/gs)].map(([card]) => {
+        // Alles steht in allen vier Ecken
+        expect(card.match(/<use href="#[^"]*c"/g)).toHaveLength(4);
+        return [...card.matchAll(/<path [^>]*?\bd="([^"]+)"/g)].map((m) => signOf.get(m[1]!)!);
+      });
+      expect(hand).toHaveLength(6);
+      expect([hand[0], hand[5]]).toEqual([['N'], ['W']]);
+      const colors = hand.slice(1, 5).map((c) => c.at(-1)!);
+      expect([...colors].sort()).toEqual(['blue', 'green', 'red', 'yellow']);
+      const nums = hand.slice(1, 5).map((c) => Number(c.slice(0, -1).join('')));
       expect(new Set(nums).size).toBe(4);
       for (const x of nums) expect(Number.isInteger(x) && x >= 1 && x <= 13).toBe(true);
       for (const d of Object.values(SUIT)) expect(html).not.toContain(d);
       seen.add(hand.join());
     }
     expect(seen.size).toBeGreaterThan(20);
+  });
+
+  it('Zeichen der Wizard-Karten: geschlossene Flächen in ihrem Kasten', () => {
+    expect(Object.keys(WIZ_SIGN).sort()).toEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'N', 'W', 'blue', 'green', 'red', 'yellow']);
+    for (const [w, d] of Object.values(WIZ_SIGN)) {
+      expect(w).toBeGreaterThan(20);
+      expect(d).toMatch(/^M[-\dMLHVQCZ. ,a-z]+[Zz]$/);
+      expect(d).not.toMatch(/NaN|\.\.|e-/);
+    }
   });
 
   it('Canasta behält seine Spielkarten', () => {

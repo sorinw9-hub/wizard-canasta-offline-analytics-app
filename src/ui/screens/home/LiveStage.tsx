@@ -70,7 +70,7 @@ export function LiveStage({ g, prep, players }: { g: Game; prep: Prepared; playe
             {!wiz && ` · ${g.config.target ? `Ziel ${fmtInt(g.config.target)}` : 'Open End'}`}
           </p>
           {share > 0 && (
-            <span className="mt-2.5 block h-1.5 max-w-36 overflow-hidden sm:max-w-64 rounded-full bg-white/20" aria-hidden="true">
+            <span className="mt-2.5 block h-1.5 max-w-28 overflow-hidden rounded-full bg-white/20 sm:max-w-64 lg:max-w-40 xl:max-w-64" aria-hidden="true">
               <span className="bar-grow block h-full rounded-full bg-white" style={{ width: `${Math.max(3, share * 100)}%` }} />
             </span>
           )}
